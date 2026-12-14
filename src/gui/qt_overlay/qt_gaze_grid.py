@@ -288,6 +288,18 @@ class OverlayClient:
                     env["GAZEFACE_OVERLAY_GPU"] = str(gpu).strip()
                 else:
                     env.pop("GAZEFACE_OVERLAY_GPU", None)
+                # Graphics API: app setting "overlay_backend" ("auto",
+                # "d3d12", "d3d11"); see overlay_main._pick_rhi.
+                try:
+                    from src.config_manager import ConfigManager
+                    rhi = ConfigManager()._read_app_setting(
+                        "overlay_backend", "auto")
+                except Exception:
+                    rhi = "auto"
+                if str(rhi).strip().lower() not in ("", "auto"):
+                    env["GAZEFACE_OVERLAY_RHI"] = str(rhi).strip().lower()
+                else:
+                    env.pop("GAZEFACE_OVERLAY_RHI", None)
                 self.proc = subprocess.Popen(
                     cmd, cwd=cwd, env=env, stdin=subprocess.PIPE,
                     stdout=subprocess.DEVNULL,

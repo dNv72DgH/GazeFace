@@ -26,7 +26,7 @@ from src import paths
 from src.singleton_meta import Singleton
 from src.task_killer import TaskKiller
 
-VERSION = "1.13"
+VERSION = "1.14"
 
 # User settings live under %LOCALAPPDATA%\GazeFace (see src/paths.py).
 # These were bare-relative paths resolved against the CWD, which meant
@@ -134,9 +134,31 @@ class ConfigManager(metaclass=Singleton):
                 return                      # unchanged: no write at all
             data[field] = value
             tmp = str(DEFAULT_JSON) + ".tmp"
-            with open(tmp, "w") as f:
-                json.dump(data, f, indent=4)
-            os.replace(tmp, DEFAULT_JSON)
+            try:
+                with open(tmp, "w") as f:
+                    json.dump(data, f, indent=4)
+            except OSError as e:
+                logger.error("write_app_setting(%s): %s", field, e)
+                return
+            # The rename fails on Windows while any other handle has the
+            # file open (other threads read it via _read_app_setting, a
+            # virus scan opens it): those are short, so retry.
+            for attempt in range(20):
+                try:
+                    os.replace(tmp, DEFAULT_JSON)
+                    return
+                except PermissionError as e:
+                    err = e
+                    time.sleep(0.05)
+                except OSError as e:
+                    err = e
+                    break
+            logger.error("write_app_setting(%s): %s not replaced (%s)",
+                         field, DEFAULT_JSON, err)
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
 
     # The "default" directory is the factory-defaults template that
     # `add_profile` copies from when the user creates a new profile.

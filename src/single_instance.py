@@ -35,7 +35,7 @@ ERROR_ALREADY_EXISTS = 183
 _handle = None
 
 
-def acquire(configs_dir, quiet=False, scope="") -> None:
+def acquire(configs_dir, quiet=False, scope="", retry_s=0.0) -> None:
     """Refuse to start a second copy. Exits the process if one exists.
 
     A named Windows mutex lives exactly as long as its owning process,
@@ -45,6 +45,15 @@ def acquire(configs_dir, quiet=False, scope="") -> None:
     desktop (sign-in screen, UAC prompt) runs alongside the everyday one,
     so it takes a mutex of its own. `quiet` exits without the "already
     running" box - for a launch Windows made, not the user.
+
+    `retry_s`: keep trying for this long before giving up - for the
+    replacement started by an automatic restart. Its predecessor can be
+    reported gone while Windows is still tearing it down and its mutex
+    still exists; on 2026-11-27, with the whole system out of memory,
+    the replacement checked 1.2 s after the old process "exited", found
+    the mutex, and quit - leaving the user without GazeFace (and with a
+    message box they could not dismiss). A retrying launch never shows
+    the box either: nobody asked for it.
     """
     global _handle
     import ctypes
@@ -75,10 +84,23 @@ def acquire(configs_dir, quiet=False, scope="") -> None:
 
     kernel32 = ctypes.windll.kernel32
     name = MUTEX_NAME + ("_" + scope if scope else "")
-    _handle = kernel32.CreateMutexW(None, False, name)
-    if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+    import time
+    deadline = time.monotonic() + max(0.0, float(retry_s))
+    while True:
+        _handle = kernel32.CreateMutexW(None, False, name)
+        taken = kernel32.GetLastError() == ERROR_ALREADY_EXISTS
+        if not taken or time.monotonic() >= deadline:
+            break
+        # Not ours: drop the handle, or it would keep the mutex alive.
+        kernel32.CloseHandle(_handle)
+        _handle = None
+        time.sleep(0.5)
+    if taken:
+        if retry_s > 0:
+            logging.error("Another instance still holds the mutex after "
+                          "%.0f s", retry_s)
         logging.error("Another instance is already running — exiting.")
-        if quiet:
+        if quiet or retry_s > 0:
             os._exit(0)
         MB_ICONWARNING = 0x30
         try:

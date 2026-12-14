@@ -24,6 +24,14 @@ _ARROWS = ("up", "down", "left", "right")
 _VK_PAUSE = 0x13
 _installed = False
 
+# dwExtraInfo of every key this app sends: the address of one object that
+# lives as long as the process, so src/switch_keys.py can tell this app's
+# own keys (macros, keyboard bindings) from those of a software keyboard.
+# Both are "injected" to Windows; only the software keyboard's should work
+# a switch shortcut (2026-12-05 "ソフトキーボードで確認したが動作しない").
+_OWN_MARK = ctypes.c_ulong(0x47464B42)                 # "GFKB"
+OWN_EXTRA = ctypes.addressof(_OWN_MARK)
+
 
 def _scan(key):
     """(scan code, extended) for a pydirectinput key name, or None."""
@@ -41,7 +49,7 @@ def _send(key, up):
         # as a scan code; the virtual key gets it right.
         flags = 0x0002 if up else 0                     # KEYEVENTF_KEYUP
         ki = pydirectinput.KeyBdInput(_VK_PAUSE, 0, flags, 0,
-                                      ctypes.pointer(ctypes.c_ulong(0)))
+                                      ctypes.pointer(_OWN_MARK))
     else:
         sc = _scan(key)
         if sc is None:
@@ -52,7 +60,7 @@ def _send(key, up):
         if up:
             flags |= pydirectinput.KEYEVENTF_KEYUP
         ki = pydirectinput.KeyBdInput(0, sc[0], flags, 0,
-                                      ctypes.pointer(ctypes.c_ulong(0)))
+                                      ctypes.pointer(_OWN_MARK))
     ii = pydirectinput.Input_I()
     ii.ki = ki
     x = pydirectinput.Input(ctypes.c_ulong(1), ii)

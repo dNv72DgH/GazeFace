@@ -244,6 +244,76 @@ JA = {
         "しきい値判定の前に表情ジェスチャ値に倍率を掛けます。大きな表情でも反応しない場合は上げ、僅かな動きで誤反応する場合は下げてください。",
     "Sensitivity (x)": "感度 (倍)",
     "Overall sensitivity": "全体の感度",
+    "Head-turn correction (%)": "顔の向きによる感度の自動補正（%）",
+    "Reverse the correction": "補正方向を逆にする",
+    "Automatic direction correction": "自動向き補正(試験中)",
+    "Learns what each gesture value reads at rest for every direction you face, and puts the value back to what it reads at your usual direction. It keeps learning while you use GazeFace, and gets better over time. Left end = off, 100% = full correction.":
+        "向きごとに、表情を作っていないときの値を学習し、いつもの向きのときの値にそろえます。使っている間ずっと学習し、使うほど正確になります。左端でオフ、100% で完全に補正。",
+    "Automatic sensitivity correction": "自動感度補正",
+    "Watches how strong your usual gesture inputs are and lowers the "
+    "sensitivity when they go more than 10% over the threshold. Quick "
+    "flickering (the light) is ignored; when your inputs keep falling "
+    "short, the sensitivity goes up. When flickering reaches the threshold "
+    "or nearly does, it goes down; when the value stays over the threshold "
+    "or keeps crossing it again and again, it goes down a lot. Each "
+    "gesture can be left out in its gesture options (Details). Left end = "
+    "off, 100% = normal.":
+        "普段のジェスチャー入力の強さを見て、入力が閾値を1割より大きく"
+        "超えているときは感度を下げます。光の加減による細かく激しい変化は無視し、"
+        "入力が何度も閾値に届かないときは感度を上げます。激しい変化が"
+        "閾値に届く、またはあと少しで届くときは感度を下げ、閾値を超えた"
+        "まま、または何度も超え直すときは大きく下げます。ジェスチャーごと"
+        "に表情オプションの「詳細」で無効にできます。左端でオフ、100% が"
+        "標準。",
+    "Details": "詳細",
+    "Disable automatic sensitivity correction": "自動感度補正を無効",
+    "Disable automatic direction correction": "自動向き補正を無効",
+    "Leaves this gesture out of the automatic sensitivity correction "
+    "(Advanced settings). Its sensitivity stays as you set it.":
+        "このジェスチャーを自動感度補正（詳細設定）の対象から外します。"
+        "感度は設定したままになります。",
+    "Leaves this gesture out of the automatic direction correction "
+    "(Advanced settings). Its value is used as the camera reads it, "
+    "whichever way you face.":
+        "このジェスチャーを自動向き補正（詳細設定）の対象から外します。"
+        "顔の向きに関係なく、カメラが読み取った値をそのまま使います。",
+    "Reset the correction": "補正をリセット",
+    "Shortcut key (external switch)": "ショートカットキー（外部スイッチ用）",
+    "Assign": "割り当て",
+    "Default": "既定に戻す",
+    "Automatic threshold correction": "自動しきい値補正(試験中)",
+    "Disable automatic threshold correction": "自動しきい値補正を無効",
+    "Reduces the false inputs you get when only turning or tilting your "
+    "face, without changing your expression, moves the gesture values.\n"
+    "Once switched on it starts learning by itself, and the more you use "
+    "it the more accurate the correction becomes.":
+        "表情を変えていないにも関わらず、顔の向きや傾きを変えるだけで"
+        "ジェスチャーの値が変動してしまい、誤入力が増えるのを軽減します。\n"
+        "設定すると自動的に学習を始め、使うほど正確に補正します。",
+    "Raises and lowers the thresholds by itself to follow the drift of "
+    "the gesture values, which move even while you are doing nothing. "
+    "Saves setting the thresholds again every time your posture or the "
+    "light around you changes.\n"
+    "The corrected threshold is shown as a dividing line on the meter.":
+        "何もしていない時にも変動するジェスチャー値のぶれに合わせて、"
+        "しきい値を自動で上げ下げします。姿勢や周囲の明るさが変化する度に、"
+        "しきい値を設定し直す手間を軽減します。\n"
+        "補正後のしきい値はメーター上に区切り線で表示されます。",
+    "Leaves this gesture out of the automatic threshold correction "
+    "(Advanced settings). Its threshold stays as you set it.":
+        "このジェスチャーを自動しきい値補正（詳細設定）の対象から外します。"
+        "しきい値は設定したままになります。",
+    "Now:": "現在:",
+    "Off":
+        "オフ",
+    "Learning": "学習中",
+    "Learns how turning or tilting your head changes the gestures you are "
+    "not making, and removes that, so a gesture reacts the same whichever "
+    "way you face. 0 = off.":
+        "顔を左右に向けたり傾けたりすると、していないジェスチャーの値も"
+        "変わります（例：顔を右に向けると「口を左に寄せる」が反応しやすく"
+        "なる）。その変化を自動で学習して取り除き、どちらを向いても同じ"
+        "感度で反応するようにします。0 でオフ。",
     # Action options additions
     "Allow Gaze Jump even when Face control is off": "顔操作がオフでも視線ジャンプを許可",
     "By default Gaze Jump (and every other face-driven action) is suppressed while the Face control toggle in the bottom-left is off. Enable this if you want Gaze Jump specifically to still fire even with Face control off.":
@@ -630,6 +700,7 @@ JA = {
         "カメラが接続されていない為、キャリブレーションを実行できません。先にカメラを接続し、アプリを再起動してから実行して下さい。",
     "Jump to the nearest button or link": "リンク吸着",
     "Number of points": "点の数",
+    "Play a sound": "通知音を鳴らす",
     "16 points": "16点",
     "8 points (about 20 s)": "8点（約20秒）",
     "If there is a button or link near where the jump lands, the pointer goes onto it. In some apps and sites this does not work, or picks the wrong thing.":

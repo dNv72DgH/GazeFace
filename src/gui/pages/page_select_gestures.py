@@ -658,7 +658,8 @@ class FrameSelectGesture(SafeDisposableFrame):
 
     def update_volume_preview(self):
 
-        bs = FaceMesh().get_blendshapes()
+        from src.controllers.keybinder import Keybinder
+        bs = Keybinder().gesture_values()
         # No detection yet (camera still warming up / no face): skip
         # this tick. Indexing into None would raise and permanently
         # kill the frame_loop for this page visit.
@@ -675,6 +676,12 @@ class FrameSelectGesture(SafeDisposableFrame):
         curves = ConfigManager().config.get(
             "gesture_curves", {}) or {}
 
+        try:
+            from src import auto_thresh
+            auto2 = auto_thresh.strength(ConfigManager().config) > 0
+        except Exception:
+            auto2 = False
+
         for div_name, div in self.divs.items():
 
             if div["selected_gesture"] == "None":
@@ -689,6 +696,11 @@ class FrameSelectGesture(SafeDisposableFrame):
                 RESPONSE_CURVES["linear"])
             shaped = curve_fn(max(0.0, min(1.0, raw)))
             gained = max(0.0, shaped * global_gain * per_gain)
+            # The value the click was actually judged on, when there is
+            # one: recomputing it here could drift from the judgement.
+            judged = Keybinder().judged_value(div["selected_gesture"])
+            if judged is not None:
+                gained = judged
             # Scale bar to match the slider's range so "bar full" lines
             # up with "slider at its right edge". Bar still clips to
             # [0, 1] visually; the threshold compare uses the unscaled
@@ -709,15 +721,50 @@ class FrameSelectGesture(SafeDisposableFrame):
                      SLIDER_MIN) / SLIDER_FACTOR
             span = max(hi - lo, 1e-6)
             bar_q = round(min(1.0, max(0.0, (gained - lo) / span)) * 200)
-            if bar_q != div.get("_last_bar_q"):
+            bar_changed = bar_q != div.get("_last_bar_q")
+            if bar_changed:
                 div["_last_bar_q"] = bar_q
                 div["volume_bar"].set(bar_q / 200.0)
 
             slider_value = div["slider"].get() / SLIDER_FACTOR
-            color = GREEN if gained > slider_value else YELLOW
+            # Automatic threshold correction moves the threshold:
+            # compare with (and mark on the bar) the one judged against.
+            thr_now = None
+            if auto2:
+                thr_now = Keybinder().judged_threshold(
+                    div["selected_gesture"])
+            color = GREEN if gained > (thr_now if thr_now is not None
+                                       else slider_value) else YELLOW
             if color != div.get("_last_bar_color"):
                 div["_last_bar_color"] = color
                 div["volume_bar"].configure(progress_color=color)
+            self._mark_threshold(div, thr_now, lo, span, bar_changed)
+
+    @staticmethod
+    def _mark_threshold(div, thr, lo, span, redrawn):
+        """A line on the volume bar at the threshold now (`thr`, None =
+        no line)."""
+        try:
+            canvas = div["volume_bar"]._canvas
+        except Exception:
+            return
+        if thr is None:
+            if div.get("_thr_x") is not None:
+                canvas.delete("thr_mark")
+                div["_thr_x"] = None
+            return
+        w = canvas.winfo_width()
+        h = canvas.winfo_height()
+        if w <= 1:
+            return
+        x = int(round(min(1.0, max(0.0, (thr - lo) / span)) * (w - 3))) + 1
+        if x != div.get("_thr_x") or not canvas.find_withtag("thr_mark"):
+            canvas.delete("thr_mark")
+            canvas.create_rectangle(x - 1, 0, x + 1, h, width=0,
+                                    fill=_slider_color(), tags="thr_mark")
+            div["_thr_x"] = x
+        elif redrawn:
+            canvas.tag_raise("thr_mark")
 
     def frame_loop(self):
         if self.is_destroyed:
@@ -795,3 +842,14 @@ class PageSelectGestures(SafeDisposableScrollableFrame):
     def destroy(self):
         super().destroy()
         self.inner_frame.destroy()
+
+
+def _slider_color():
+    """The threshold slider's colour (theme), for the threshold mark
+    (2026-12-06 "メーターの黒線をスライダの色に")."""
+    try:
+        import customtkinter
+        c = customtkinter.ThemeManager.theme["CTkSlider"]["button_color"]
+        return c[0] if isinstance(c, (list, tuple)) else c
+    except Exception:
+        return "#D9622B"

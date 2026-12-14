@@ -28,6 +28,21 @@ Window {
     property real jumpX: 0            // gaze-jump landing point (logical px)
     property real jumpY: 0
     property int jumpTick: 0          // bump to (re)play the landing ripple
+    // Water ripple over a snapshot of the screen around the landing point
+    // (image://ripple). Off (no snapshot) -> the drawn rings instead.
+    property bool rippleOn: false
+    property string rippleSrc: ""
+    property real rippleX: 0          // snapshot rect in window logical px
+    property real rippleY: 0
+    property real rippleW: 1
+    property real rippleH: 1
+    property real rippleCX: 0         // landing point, snapshot px
+    property real rippleCY: 0
+    property real rippleTexW: 1       // snapshot size, px
+    property real rippleTexH: 1
+    property real rippleRadius: 1     // wave travel, snapshot px
+    property real rippleAmp: 10       // displacement, snapshot px
+    property real rippleTintMix: 0    // >0: colour the wave (snap cue)
     // Landing colours; a jump that snapped onto a clickable thing comes in
     // light orange (the "Visual cue" option, see
     // mouse_controller.SNAP_NOTIFY_COLOUR).
@@ -444,7 +459,10 @@ Window {
     Item {
         id: jumpLayer
         anchors.fill: parent
-        visible: win.mode === "jump"
+        // Also while the ripple is still playing after the mode changed:
+        // "Start Gaze move right after the jump" opens the arrows ~250 ms
+        // into the 620 ms ripple, which used to cut it off mid-way.
+        visible: win.mode === "jump" || jumpAnim.running
         // Single 0->1 progress drives the whole "target lock" flourish.
         property real a: 1
         NumberAnimation on a {
@@ -452,14 +470,51 @@ Window {
             running: false
             from: 0; to: 1; duration: 620; easing.type: Easing.OutCubic
         }
+        // Water ripple progress: its own, gentler curve (OutCubic throws the
+        // wave out too fast to read as water).
+        property real w: 1
+        NumberAnimation on w {
+            id: waterAnim
+            running: false
+            from: 0; to: 1; duration: 545; easing.type: Easing.OutQuad
+        }
         Connections {
             target: win
-            function onJumpTickChanged() { jumpAnim.restart() }
+            function onJumpTickChanged() {
+                jumpAnim.restart()
+                if (win.rippleOn)
+                    waterAnim.restart()
+            }
+        }
+
+        // Water ripple over the screen snapshot (see ripple.frag). Drawn
+        // only along the moving wave band, so it is invisible at rest.
+        Image {
+            id: rippleImg
+            visible: false
+            source: win.rippleSrc
+            cache: false
+            smooth: true
+        }
+        ShaderEffect {
+            visible: win.rippleOn && waterAnim.running
+            x: win.rippleX; y: win.rippleY
+            width: win.rippleW; height: win.rippleH
+            property variant source: rippleImg
+            property real t: jumpLayer.w
+            property real amp: win.rippleAmp
+            property real radius: win.rippleRadius
+            property point center: Qt.point(win.rippleCX, win.rippleCY)
+            property size texSize: Qt.size(win.rippleTexW, win.rippleTexH)
+            property color tint: win.jumpRingColor
+            property real tintMix: win.rippleTintMix
+            fragmentShader: "ripple.frag.qsb"
         }
 
         // Two expanding rings (the 2nd lags for a sonar feel), each with a
-        // soft drop shadow.
+        // soft drop shadow. Hidden while the water ripple runs instead.
         Item {
+            visible: !win.rippleOn
             readonly property real p: jumpLayer.a
             width: (70 + p * 300) * win.jumpUnit; height: width
             x: win.jumpX - width / 2; y: win.jumpY - height / 2
@@ -481,6 +536,7 @@ Window {
             }
         }
         Item {
+            visible: !win.rippleOn
             readonly property real p: Math.max(0, jumpLayer.a - 0.18) / 0.82
             width: (70 + p * 220) * win.jumpUnit; height: width
             x: win.jumpX - width / 2; y: win.jumpY - height / 2

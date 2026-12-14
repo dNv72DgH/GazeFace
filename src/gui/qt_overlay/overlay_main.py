@@ -448,6 +448,29 @@ RENDER_RESTART_EXIT = 75
 # primary-change signals. Wait for it to settle before acting on it.
 TOPOLOGY_SETTLE_MS = 2000
 
+# Empty frames a hidden window presents before the jump ripple starts, and
+# the most that may take (see _do_jump). 0: start at once, as in 1.13 - the
+# wait delayed the first jump without measurably smoothing it. The env
+# override is for testing.
+JUMP_PREROLL_FRAMES = int(os.environ.get("GAZEFACE_JUMP_PREROLL", "0"))
+JUMP_PREROLL_MAX_MS = 120
+
+# Gaze-jump water ripple (ripple.frag). Off: the screen snapshot it needs
+# delays every jump by 40-60 ms, which made jumps feel heavy; the drawn
+# rings are used instead. The code is kept so it can be switched back on.
+WATER_RIPPLE = False
+
+# Water ripple: snapshot side in px on a 1440-px-high monitor
+# (scaled with the monitor height), and the largest displacement as a
+# share of it.
+RIPPLE_SIZE = 368
+RIPPLE_AMP = 0.022
+# How strongly a snapped jump colours the wave (Visual cue option).
+RIPPLE_TINT_MIX = 0.35
+
+# Modes drawn on a plain transparent window (no acrylic, no backdrop).
+_CLEAR_MODES = ("jump", "arrows", "ring")
+
 
 class Overlay:
 
@@ -463,6 +486,9 @@ class Overlay:
         self._backdrop = _BackdropProvider()
         self._backdrop_n = 0
         self.engine.addImageProvider("backdrop", self._backdrop)
+        self._ripple = _BackdropProvider()     # same: serves .img
+        self._ripple_n = 0
+        self.engine.addImageProvider("ripple", self._ripple)
         self.engine.load(QUrl.fromLocalFile(QML_PATH))
         roots = self.engine.rootObjects()
         if not roots:
@@ -478,6 +504,9 @@ class Overlay:
         self._hide_timer = None
         self._want_visible = False
         self._hwnd = 0
+        # Shown but cloaked between uses of the jump / gaze-move visuals
+        # (see _park).
+        self._parked = False
         # Always-on-top enforcer (beats other apps stealing the z-order).
         self._topfilter = _TopmostFilter(lambda: self._hwnd)
         try:
@@ -646,6 +675,7 @@ class Overlay:
         except Exception as e:
             api = "unreadable (%s)" % e
         _clog("render: scene graph initialized, backend=%s" % api)
+        _rhi_drew()
 
     def _on_sg_gone(self):
         # Fires on a lost/reset device as well as on a normal shutdown, so
@@ -656,6 +686,7 @@ class Overlay:
 
     def _on_sg_error(self, error, message):
         _clog("render: SCENE GRAPH ERROR %s: %s" % (error, message))
+        _rhi_failed()
 
     def _check_render(self):
         """Flag 'should be animating, but nothing is being drawn'.
@@ -813,8 +844,19 @@ class Overlay:
             except Exception:
                 pass
         if cmd == "open":
+            prev = self.win.property("mode")
             self._apply_model(msg)
-            self._show(msg.get("gradient"))
+            if (self._on_screen() and prev in _CLEAR_MODES
+                    and self.win.property("mode") in _CLEAR_MODES):
+                # Gaze move opened while the jump ripple is still up
+                # ("Start Gaze move right after the jump"): the window is
+                # already shown, on the right monitor, without acrylic.
+                # Re-running the full show (click-through, re-anchor,
+                # showFullScreen, effects, topmost) mid-ripple dropped
+                # frames; only fade the arrows in.
+                self._show_in_place()
+            else:
+                self._show(msg.get("gradient"))
         elif cmd == "cells":
             self._apply_model(msg)
         elif cmd == "highlight":
@@ -826,7 +868,7 @@ class Overlay:
             if msg.get("accent"):
                 self.win.setProperty("accent", str(msg["accent"]))
             self.win.setProperty("mode", "ring")
-            if not self.win.isVisible():
+            if not self._on_screen():
                 self._show(msg.get("gradient"))
             else:
                 # Already up (arrows -> ring): keep content shown, no re-fade.
@@ -975,7 +1017,70 @@ class Overlay:
             except Exception:
                 pass
 
+    def _show_in_place(self):
+        """Switch an already visible, effect-free window to new content:
+        cancel a pending hide and fade the content in, nothing else."""
+        self._want_visible = True
+        if self._hide_timer is not None:
+            self._hide_timer.stop()
+            self._hide_timer = None
+        self.win.setProperty("contentOpacity", 0.0)
+        QTimer.singleShot(0, lambda: self.win.setProperty(
+            "contentOpacity", 1.0))
+
+    def _on_screen(self):
+        """Shown and not parked (cloaked)."""
+        return self.win.isVisible() and not self._parked
+
+    def _park(self):
+        """Take the jump / gaze-move window off screen WITHOUT hiding it.
+
+        Hiding and re-showing a full-screen window makes Windows set its
+        surface up again, and the first frames after that are uneven
+        (measured on D3D12 in duplicate-display mode: 10-15 of 120 frames
+        over 25 ms in the first quarter second, against 1-3 for a window
+        that stays shown). The ripple and the arrows fade-in move most in
+        exactly those frames. So: present one empty frame, then cloak the
+        window. Cloaked, DWM leaves it out of composition; uncloaking is
+        instant and the surface is ready (see _unpark)."""
+        self.win.setProperty("contentOpacity", 0.0)
+        # "jump" with no ripple running draws nothing at all.
+        self.win.setProperty("mode", "jump")
+        self._parked = True
+
+        def cloak():
+            if not self._parked or self._want_visible:
+                return                  # reopened meanwhile
+            if not (self._hwnd and win_effects.set_cloak(self._hwnd, True)):
+                _clog("render: cloak failed, hiding instead")
+                self._parked = False
+                self.win.hide()
+
+        self._after_frames(2, cloak, 100)
+
+    def _unpark(self):
+        if not self._parked:
+            return False
+        self._parked = False
+        if self._hwnd:
+            win_effects.set_cloak(self._hwnd, False)
+            win_effects.force_top(self._hwnd)
+        return True
+
     def _show(self, gradient):
+        if self._parked:
+            if self.win.property("mode") in _CLEAR_MODES:
+                # Gaze move from the parked window: no re-show needed.
+                self._follow_to_monitor()
+                self._unpark()
+                self._show_in_place()
+                return
+            # A grid tool: hide for real, so the backdrop snapshot and the
+            # acrylic are set up on a hidden window as always.
+            self._parked = False
+            self.win.hide()
+            if self._hwnd:
+                win_effects.set_cloak(self._hwnd, False)
         self._want_visible = True
         if self._hide_timer is not None:
             self._hide_timer.stop()
@@ -1201,13 +1306,20 @@ class Overlay:
         if not self._topology_dirty:
             return
         _log_screens(self.app)
-        if self._want_visible or self.win.isVisible():
+        if self._want_visible or self._on_screen():
             # Busy - checked again when the window hides.
             return
         self._restart_process("the display layout changed")
 
     def _hidden_now(self):
-        """The window just hid; act on a layout change that waited for it."""
+        """The window just hid; act on a layout change that waited for it.
+        The jump / gaze-move window is parked (cloaked) instead of hidden,
+        unless the display layout changed (then the process is replaced)."""
+        if (not self._topology_dirty and not self._want_visible
+                and self.win.isVisible() and not self._parked
+                and self.win.property("mode") in _CLEAR_MODES):
+            self._park()
+            return
         try:
             self.win.hide()
         finally:
@@ -1246,14 +1358,86 @@ class Overlay:
         col = msg.get("color")
         self.win.setProperty("jumpRingColor", str(col or "#FFFFFF"))
         self.win.setProperty("jumpDotColor", str(col or "#80868B"))
+        # Water ripple: a snap cue colours the wave itself (see ripple.frag).
+        self.win.setProperty("rippleTintMix", RIPPLE_TINT_MIX if col else 0.0)
         self.win.setProperty("jumpX", (float(msg.get("x", 0)) - ox) / dpr)
         self.win.setProperty("jumpY", (float(msg.get("y", 0)) - oy) / dpr)
+        self._prepare_ripple(at, dpr)
+        self._ring_stop()
+        if self._hide_timer is not None:
+            self._hide_timer.stop()
+            self._hide_timer = None
+        self._jump_gen = getattr(self, "_jump_gen", 0) + 1
+        gen = self._jump_gen
+        was_visible = self.win.isVisible()
+        if not was_visible:
+            self.win.showFullScreen()
+        if self._parked:
+            # Surface ready and effects already set: start the ripple and
+            # uncloak, nothing else (see _park).
+            self._start_jump(gen)
+            self._unpark()
+            return
+        QTimer.singleShot(0, lambda: self._apply_fx(None))
+        if was_visible:
+            self._start_jump(gen)
+        else:
+            # The first frames of a window that was hidden come out
+            # unevenly (2, 30, 33 ms ...) while Windows sets its surface
+            # up, and the ripple moves most in exactly those frames
+            # (OutCubic). Let the empty window present a few frames
+            # first, then start the ripple.
+            QTimer.singleShot(0, lambda: self._after_frames(
+                JUMP_PREROLL_FRAMES, lambda: self._start_jump(gen),
+                JUMP_PREROLL_MAX_MS))
+
+    def _prepare_ripple(self, at, dpr):
+        """Snapshot the screen around the landing point for the water
+        ripple (ripple.frag). The window is cloaked or hidden at this
+        point, so it is not in the picture. Falls back to the drawn rings
+        (rippleOn false) when there is nothing to grab."""
+        on = False
+        try:
+            if WATER_RIPPLE and at is not None and self._mon_rect is not None:
+                ml, mt, mr, mb = self._mon_rect
+                size = max(64, round(RIPPLE_SIZE * (mb - mt) / 1440))
+                half = size // 2
+                l, t = max(ml, at[0] - half), max(mt, at[1] - half)
+                r, b = min(mr, at[0] + half), min(mb, at[1] + half)
+                if r - l >= 16 and b - t >= 16:
+                    t0 = time.perf_counter()
+                    img = _grab_backdrop((l, t, r, b), w=r - l)
+                    ms = (time.perf_counter() - t0) * 1000
+                    if ms > 30:
+                        _clog("ripple: grab %dx%d took %.0f ms"
+                              % (r - l, b - t, ms))
+                    if img is not None:
+                        ox, oy = self._origin
+                        self._ripple.img = img
+                        self._ripple_n += 1
+                        w = self.win
+                        w.setProperty("rippleSrc",
+                                      "image://ripple/%d" % self._ripple_n)
+                        w.setProperty("rippleX", (l - ox) / dpr)
+                        w.setProperty("rippleY", (t - oy) / dpr)
+                        w.setProperty("rippleW", (r - l) / dpr)
+                        w.setProperty("rippleH", (b - t) / dpr)
+                        w.setProperty("rippleCX", float(at[0] - l))
+                        w.setProperty("rippleCY", float(at[1] - t))
+                        w.setProperty("rippleTexW", float(r - l))
+                        w.setProperty("rippleTexH", float(b - t))
+                        w.setProperty("rippleRadius", float(half))
+                        w.setProperty("rippleAmp", size * RIPPLE_AMP)
+                        on = True
+        except Exception as e:
+            _clog("ripple: snapshot failed: %s" % e)
+        self.win.setProperty("rippleOn", on)
+
+    def _start_jump(self, gen):
+        if gen != getattr(self, "_jump_gen", 0) or not self._want_visible:
+            return                      # superseded, or closed meanwhile
         self.win.setProperty(
             "jumpTick", int(self.win.property("jumpTick") or 0) + 1)
-        self._ring_stop()
-        if not self.win.isVisible():
-            self.win.showFullScreen()
-        QTimer.singleShot(0, lambda: self._apply_fx(None))
         if self._hide_timer is not None:
             self._hide_timer.stop()
         t = QTimer()
@@ -1261,6 +1445,35 @@ class Overlay:
         t.timeout.connect(self._jump_done)
         t.start(720)
         self._hide_timer = t
+
+    def _after_frames(self, n, fn, max_ms):
+        """Call fn once the window has drawn n more frames (asking for
+        them with update()), or after max_ms, whichever comes first."""
+        state = {"left": n, "done": False}
+
+        def fire():
+            if state["done"]:
+                return
+            state["done"] = True
+            try:
+                self.win.afterAnimating.disconnect(tick)
+            except Exception:
+                pass
+            fn()
+
+        def tick():
+            state["left"] -= 1
+            if state["left"] <= 0:
+                QTimer.singleShot(0, fire)
+            else:
+                self.win.update()
+
+        if n <= 0:
+            fire()
+            return
+        self.win.afterAnimating.connect(tick)
+        self.win.update()
+        QTimer.singleShot(int(max_ms), fire)
 
     def _jump_done(self):
         # The ripple is over and the window hides: nothing is on screen
@@ -1303,7 +1516,7 @@ class Overlay:
 
     def _fade_out(self):
         self._want_visible = False
-        if not self.win.isVisible():
+        if not self._on_screen():
             return
         self.win.setProperty("contentOpacity", 0.0)   # animates 1 -> 0
         # Hide for real once the fade finishes (timer so a re-open mid-fade
@@ -1449,8 +1662,113 @@ def _pick_gpu():
         _clog("gpu: adapter pick failed: %s" % e)
 
 
+# Set while an automatically chosen D3D12 overlay has not drawn yet; holds
+# how many starts in a row got no further. See _pick_rhi.
+_RHI_PENDING = os.path.join(os.environ.get("TEMP", "."),
+                            "GazeFace_overlay_d3d12_pending")
+_RHI_MAX_FAILS = 2
+_RHI_CHOICES = ("d3d12", "d3d11", "vulkan", "opengl")
+
+
+def _d3d12_supported():
+    """True if the default adapter can make a D3D12 device (feature level
+    11_0). With no output pointer D3D12CreateDevice only tests support and
+    returns S_FALSE, so nothing is created."""
+    try:
+        d3d12 = ctypes.WinDLL("d3d12")
+        iid = (ctypes.c_ubyte * 16)(*bytes.fromhex(
+            "f1199818b61d574bbe541821339b85f7"))    # IID_ID3D12Device
+        hr = d3d12.D3D12CreateDevice(None, ctypes.c_uint(0xB000),
+                                     ctypes.byref(iid), None)
+        return hr in (0, 1)
+    except Exception:
+        return False
+
+
+def _read_rhi_fails():
+    try:
+        with open(_RHI_PENDING, encoding="ascii") as f:
+            return int(f.read().strip() or 0)
+    except Exception:
+        return 0
+
+
+def _write_rhi_fails(n):
+    try:
+        with open(_RHI_PENDING, "w", encoding="ascii") as f:
+            f.write(str(n))
+    except Exception:
+        pass
+
+
+def _rhi_drew():
+    """The scene graph came up: an automatic D3D12 pick works here."""
+    if os.environ.get("_GAZEFACE_RHI_AUTO") and os.path.exists(_RHI_PENDING):
+        try:
+            os.remove(_RHI_PENDING)
+        except Exception:
+            pass
+
+
+def _rhi_failed():
+    """Scene graph error under an automatic D3D12 pick: use D3D11 from the
+    next start on."""
+    if os.environ.get("_GAZEFACE_RHI_AUTO"):
+        _write_rhi_fails(_RHI_MAX_FAILS)
+
+
+def _pick_rhi():
+    """Draw with Direct3D 12 where it works, not Qt's default Direct3D 11.
+
+    With two monitors in duplicate (clone) mode, the full-screen alpha
+    overlay misses vsync on D3D11: 10-20 % of frames take two refreshes
+    (33 ms), so the jump ripple, the gaze-move arrows and the glide ring
+    stutter. A small window or a single display is smooth, and so is the
+    same full-screen window on D3D12 (measured: D3D11 over-25 ms frames
+    21-31 of ~140, D3D12 2; transparency unchanged). Vulkan was as bad as
+    D3D11, OpenGL did not start.
+
+    GAZEFACE_OVERLAY_RHI (app setting "overlay_backend") forces a backend.
+    An automatic D3D12 pick that never gets to draw (driver trouble) falls
+    back to D3D11 after _RHI_MAX_FAILS starts in a row; deleting
+    _RHI_PENDING retries D3D12."""
+    if os.environ.get("QSG_RHI_BACKEND"):
+        _clog("rhi: QSG_RHI_BACKEND=%s set from outside"
+              % os.environ["QSG_RHI_BACKEND"])
+        return
+    want = os.environ.get("GAZEFACE_OVERLAY_RHI", "").strip().lower()
+    if want in _RHI_CHOICES:
+        os.environ["QSG_RHI_BACKEND"] = want
+        _clog("rhi: %s (overlay_backend)" % want)
+        return
+    fails = _read_rhi_fails()
+    if fails >= _RHI_MAX_FAILS:
+        _clog("rhi: d3d11 (d3d12 failed %d times; delete %s to retry)"
+              % (fails, _RHI_PENDING))
+        return
+    if not _d3d12_supported():
+        _clog("rhi: d3d11 (no d3d12 device)")
+        return
+    _write_rhi_fails(fails + 1)
+    os.environ["QSG_RHI_BACKEND"] = "d3d12"
+    os.environ["_GAZEFACE_RHI_AUTO"] = "1"
+    _clog("rhi: d3d12 (auto, attempt %d)" % (fails + 1))
+
+
+def _trim_log(path, limit=8 << 20):
+    """Keep a diagnostic log from growing without end: past `limit` bytes
+    it moves to <name>.old (replacing the previous one)."""
+    try:
+        if os.path.getsize(path) > limit:
+            os.replace(path, path + ".old")
+    except Exception:
+        pass
+
+
 def main():
+    _trim_log(_OVL_CMD_LOG)
     _pick_gpu()
+    _pick_rhi()
     try:
         Overlay().run()
     except SystemExit:

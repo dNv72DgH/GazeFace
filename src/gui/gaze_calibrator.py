@@ -112,6 +112,19 @@ def point_count() -> int:
 def _points_for(n):
     return POINTS_8 if n == 8 else POINTS_16
 
+
+# Advanced settings > Calibration > "Play a sound" (app-wide): a soft
+# chime each time a new target appears, so the next dot can be found by
+# ear as well.
+SOUND_KEY = "calibration_sound"
+
+
+def sound_enabled() -> bool:
+    try:
+        return bool(ConfigManager()._read_app_setting(SOUND_KEY, False))
+    except Exception:
+        return False
+
 # Per-point timing (ms). 2 s display with 0.7 s settle = 1.3 s of
 # sampling per point (~30 samples at the 40 ms tick). Across 16 points
 # that's ~36 s total including the intro, ~20 s with 8.
@@ -225,11 +238,50 @@ class GazeCalibrator:
         self._after_ids = []
         self._screen_w = 0
         self._screen_h = 0
+        self._sound = False
         self._points = POINTS_16
 
     # ---------------------------------------------------------------- #
     # Lifecycle
     # ---------------------------------------------------------------- #
+
+    def _main_hidden(self) -> bool:
+        try:
+            return self.master.winfo_toplevel().wm_state() in (
+                "iconic", "withdrawn")
+        except Exception:
+            return False
+
+    def _notice_window(self, text):
+        """`text` in a small topmost window with an OK button (see
+        _ask_first for why not a panel)."""
+        import customtkinter
+        W, H = 420, 170
+        dlg = customtkinter.CTkToplevel(self.master)
+        dlg.title(t("Gaze calibration"))
+        dlg.resizable(False, False)
+        dlg.attributes("-topmost", True)
+        x = (dlg.winfo_screenwidth() - W) // 2
+        y = (dlg.winfo_screenheight() - H) // 2
+        dlg.geometry("%dx%d+%d+%d" % (W, H, x, y))
+        customtkinter.CTkLabel(dlg, text=text,
+                               wraplength=W - 48).pack(padx=24, pady=(24, 14))
+
+        def close():
+            try:
+                dlg.destroy()
+            except Exception:
+                pass
+
+        customtkinter.CTkButton(dlg, text=t("OK"), width=110, height=36,
+                                command=close).pack()
+        dlg.protocol("WM_DELETE_WINDOW", close)
+        dlg.bind("<Escape>", lambda _e: close())
+        try:
+            dlg.lift()
+            dlg.focus_force()
+        except Exception:
+            pass
 
     def _ask_first(self):
         """A small topmost window, not a panel: the calibration can be
@@ -292,13 +344,17 @@ class GazeCalibrator:
         # comes through here.
         if not camera_live():
             logger.warning("No camera frames — calibration not started")
+            msg = t("The camera is not connected, so the calibration "
+                    "cannot run. Connect the camera first, restart the "
+                    "app, and then run it.")
             try:
-                from src.gui.popups._util import ConfirmDialog
-                ConfirmDialog(self.master).open(
-                    t("The camera is not connected, so the calibration "
-                      "cannot run. Connect the camera first, restart the "
-                      "app, and then run it."),
-                    cancel=False)
+                if self._main_hidden():
+                    # Started from the gaze launcher with the main window
+                    # hidden: a panel inside it would never be seen.
+                    self._notice_window(msg)
+                else:
+                    from src.gui.popups._util import ConfirmDialog
+                    ConfirmDialog(self.master).open(msg, cancel=False)
             except Exception as e:
                 logger.error("no-camera notice failed: %s", e)
             return
@@ -313,6 +369,12 @@ class GazeCalibrator:
         # Windows after SetProcessDPIAware (called from MouseController).
         self._screen_w, self._screen_h = pyautogui.size()
         self._points = _points_for(point_count())
+        self._sound = sound_enabled()
+        if self._sound:
+            # Keep the audio output awake for the whole run, so no chime
+            # loses its start to an HDMI / USB output waking up.
+            from src import soft_chime
+            soft_chime.keep_awake(True)
 
         self.top = tk.Toplevel(self.master)
         self.top.attributes("-fullscreen", True)
@@ -410,6 +472,9 @@ class GazeCalibrator:
         self.dot = self.canvas.create_oval(tx - r, ty - r, tx + r, ty + r,
                                            fill="#34A853", outline="white",
                                            width=2)
+        if self._sound:
+            from src import soft_chime
+            soft_chime.play()
         self._shrink(self.dot, tx, ty, time.monotonic())
 
         # Settle, then sample.
@@ -620,6 +685,10 @@ class GazeCalibrator:
                 or GazeCalibrator._running_inst is self:
             GazeCalibrator._running = False
             GazeCalibrator._running_inst = None
+        if self._sound:
+            from src import soft_chime
+            soft_chime.keep_awake(False)
+            self._sound = False
         for aid in self._after_ids + [getattr(self, "_shrink_after", None)]:
             if aid is None:
                 continue

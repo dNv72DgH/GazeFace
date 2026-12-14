@@ -93,13 +93,19 @@ class ActionOptionsPopup:
         self._col_right.grid(row=0, column=1, sticky="nw", padx=(8, 0))
         self._col = self._col_left
 
+        # Every action: a shortcut key for external switches (2026-12-03,
+        # src/switch_keys.py).
+        from src.gui.popups.switch_key_row import build_switch_key_row
+        has_switch = build_switch_key_row(
+            self._col_left, self.master, action_id) is not None
+
         if action_id == "pointer_jump":
             self._build_pointer_jump_section()
         elif action_id == "gaze_move":
             self._build_gaze_move_section()
         elif action_id in ("wheel_vh", "wheel_hv"):
             self._build_wheel_section(action_id[-2:])
-        else:
+        elif not has_switch:
             self._build_coming_soon()
 
     def _open_extension_options(self, action_id: str):

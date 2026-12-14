@@ -211,7 +211,13 @@ class Watchdog(metaclass=Singleton):
         self._camera_lost_since = self._update_since(
             self._camera_lost_since, cam_lost, now)
 
-        no_face = self._is_no_face()
+        # No-face resets are off while facemesh.NO_FACE_RECOVERY_ENABLED
+        # is False (2026-12-01); a lost camera is still handled.
+        try:
+            from src.detectors.facemesh import NO_FACE_RECOVERY_ENABLED
+        except Exception:
+            NO_FACE_RECOVERY_ENABLED = True
+        no_face = NO_FACE_RECOVERY_ENABLED and self._is_no_face()
         self._no_face_since = self._update_since(
             self._no_face_since, no_face, now)
 

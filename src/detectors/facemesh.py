@@ -29,6 +29,10 @@ logger = logging.getLogger("FaceMesh")
 
 # No face although frames are processed: rebuild the detector after this
 # many seconds, doubling up to the maximum while it stays that way.
+# No-face recovery (detector rebuild + camera reopen while no face is
+# found, and the watchdog's no-face reset) is switched off for now at the
+# user's request (2026-12-01). The code stays; True brings it back.
+NO_FACE_RECOVERY_ENABLED = False
 NO_FACE_FIRST_RECOVER_S = 8.0
 NO_FACE_MAX_RECOVER_S = 60.0
 # After this many rebuilds in a row without a face, the user is most
@@ -39,6 +43,15 @@ NO_FACE_MAX_RECOVER_S = 60.0
 # user who cannot reach the PC to restart the app.
 NO_FACE_FAST_TRIES = 8
 NO_FACE_AWAY_RECOVER_S = 600.0
+# No face for this long: release and reopen the camera (see
+# _maybe_reopen_camera). At most once per entry of NO_FACE_CAMERA_REOPEN_AT
+# (seconds without a face), then never again until a face has been seen.
+# NOT repeated every 30 s: each reopen reconfigures the camera's USB
+# endpoints, and on this PC's AMD xHCI controller (which already logs
+# "ENDPOINTS_RECONFIGURE_FAILED" now and then) an hour of reopens every
+# 30 s while the user was away was followed by a frozen system and an
+# unclean reboot - twice on 2026-11-26, again on 2026-11-27.
+NO_FACE_CAMERA_REOPEN_AT = (30.0, 120.0)
 # Confidence the detector needs to FIND a face (MediaPipe's default 0.5).
 # Once found, the face is tracked, which copes with poses the first find
 # misses: seen after a Windows update, a still user resting in a usual
@@ -164,6 +177,10 @@ class FaceMesh(metaclass=Singleton):
         self._next_recover_mono = 0.0
         self._recover_gap_s = NO_FACE_FIRST_RECOVER_S
         self._recover_tries = 0
+        # No-face camera reopen (see _maybe_reopen_camera): next allowed
+        # reopen and how many in this no-face spell.
+        self._next_cam_reopen_mono = 0.0
+        self._cam_reopens = 0
         logger.info("Intialize FaceMesh singleton")
         self.mp_landmarks = None
         self.track_loc = None
@@ -375,6 +392,8 @@ class FaceMesh(metaclass=Singleton):
                 self._next_recover_mono = 0.0
                 self._recover_tries = 0
                 self._detect_step = 0
+                self._next_cam_reopen_mono = 0.0
+                self._cam_reopens = 0
         except Exception:
             pass
         # The whole body is guarded: this is invoked from MediaPipe's
@@ -386,6 +405,13 @@ class FaceMesh(metaclass=Singleton):
             if len(mp_result.face_landmarks) >= 1 and len(
                     mp_result.face_blendshapes) >= 1:
                 self.mp_landmarks = mp_result.face_landmarks[0]
+                # Light on the face (src/light_watch.py).
+                try:
+                    from src import light_watch
+                    light_watch.measure(output_image.numpy_view(),
+                                        self.mp_landmarks)
+                except Exception:
+                    pass
                 # Cache the head transformation matrix so get_head_pose()
                 # can read it without re-running detection.
                 try:
@@ -471,10 +497,13 @@ class FaceMesh(metaclass=Singleton):
         NO_FACE_FAST_TRIES of them once every ten minutes. It keeps
         running while Face control is off: the gesture that turns it
         back on needs the detector too. Pipeline thread only."""
+        if not NO_FACE_RECOVERY_ENABLED:
+            return
         if not self.last_result_mono:
             return                  # still starting: nothing to judge yet
         now = time.monotonic()
         since = now - max(self.last_face_mono, self.started_mono)
+        self._maybe_reopen_camera(now, since)
         if since < NO_FACE_FIRST_RECOVER_S or now < self._next_recover_mono:
             return
         # No camera picture at all (none connected, or between cameras):
@@ -502,6 +531,42 @@ class FaceMesh(metaclass=Singleton):
         self._detect_step = min(self._detect_step + 1,
                                 len(DETECT_CONFIDENCE_STEPS) - 1)
         self._rebuild_model_inline()
+
+    def _maybe_reopen_camera(self, now, since):
+        """No face for NO_FACE_CAMERA_REOPEN_AT[i] seconds: release and
+        reopen the camera - at most len(NO_FACE_CAMERA_REOPEN_AT) times
+        per no-face spell (the counter resets when a face is found).
+
+        Reported 2026-11-25 (the log of it was lost): the camera's cable
+        dropped out for a moment and came straight back, but no face was
+        found again until the app was restarted by hand. Rebuilding the
+        detector (above) does not touch the camera, so a device that came
+        back in a bad state stayed that way. A couple of reopens cover
+        that; repeating them for as long as the user is away does not
+        help and wears on the USB controller (see the constant).
+        Pipeline thread only; the reopen itself runs in the camera thread
+        (CameraManager.request_reopen)."""
+        if self._cam_reopens >= len(NO_FACE_CAMERA_REOPEN_AT):
+            return
+        if since < NO_FACE_CAMERA_REOPEN_AT[self._cam_reopens]:
+            return
+        if now < self._next_cam_reopen_mono:
+            return
+        self._next_cam_reopen_mono = now + 10.0
+        try:
+            from src.camera_manager import CameraManager
+            cm = CameraManager()
+            if cm.showing_placeholder():
+                return      # no camera picture at all: the camera thread's
+                            # own recovery handles that
+            self._cam_reopens += 1
+            logger.warning("No face for %.0f s - releasing and reopening "
+                           "the camera (%d of %d, %s)", since,
+                           self._cam_reopens, len(NO_FACE_CAMERA_REOPEN_AT),
+                           self._frame_stats())
+            cm.request_reopen()
+        except Exception as e:
+            logger.error("no-face camera reopen failed: %s", e)
 
     def _frame_stats(self) -> str:
         """Size and brightness of the latest frame, for the log: tells a

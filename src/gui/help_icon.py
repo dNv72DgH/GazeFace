@@ -76,6 +76,15 @@ HELP_TEXTS = {
         "Slider lower limit",
         "Mainly used when the response curve is set to \"strong -> "
         "weak\"."),
+    "Disable automatic direction correction": (
+        "Disable automatic direction correction",
+        "Leaves this gesture out of the automatic direction correction "
+        "(Advanced settings). Its value is used as the camera reads it, "
+        "whichever way you face."),
+    "Disable automatic threshold correction": (
+        "Disable automatic threshold correction",
+        "Leaves this gesture out of the automatic threshold correction "
+        "(Advanced settings). Its threshold stays as you set it."),
     "Freeze pointer on gesture": (
         "Freeze pointer on gesture",
         "With some gestures head tracking reacts to the movement, so the "
@@ -103,6 +112,21 @@ HELP_TEXTS = {
         "After the first click, keeping the gesture up for this long "
         "turns it into a held press (drag)."),
     # ---- Advanced ----
+    "Automatic direction correction": (
+        "Automatic direction correction",
+        "Reduces the false inputs you get when only turning or tilting "
+        "your face, without changing your expression, moves the gesture "
+        "values.\n"
+        "Once switched on it starts learning by itself, and the more you "
+        "use it the more accurate the correction becomes."),
+    "Automatic threshold correction": (
+        "Automatic threshold correction",
+        "Raises and lowers the thresholds by itself to follow the drift "
+        "of the gesture values, which move even while you are doing "
+        "nothing. Saves setting the thresholds again every time your "
+        "posture or the light around you changes.\n"
+        "The corrected threshold is shown as a dividing line on the "
+        "meter."),
     "Chattering prevention": (
         "Chattering prevention",
         "Suppresses chattering, where a click or other input is entered "

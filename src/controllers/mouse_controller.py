@@ -776,6 +776,10 @@ class MouseController(metaclass=Singleton):
             "since": time.monotonic(), "origin": None, "settle": [],
             "hist": deque(maxlen=5), "last": None,
             "drivers": {a: wheel_mode.AxisDriver() for a in wheel_mode.AXES},
+            # The kind travels with the state: read apart, an ending mode
+            # could be seen as "state live, kind None" and send one more
+            # notch on the default axes.
+            "kind": kind,
         }
         self._wheel_kind = kind
         logger.info("Wheel rotation mode started (%s)", kind)
@@ -820,7 +824,7 @@ class MouseController(metaclass=Singleton):
     def _wheel_tick(self) -> None:
         from src import mouse_input, wheel_mode
         st = self._wheel_state
-        kind = self._wheel_kind
+        kind = st["kind"] if st is not None else None
         loc = self.curr_track_loc
         # Paused for anything that owns the screen or the pointer, and
         # while a gesture is being made (the face moves with it).

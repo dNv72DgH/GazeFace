@@ -67,6 +67,15 @@ GRACE_DEFAULT_MS = 100
 BLOCK_MIN = 1
 BLOCK_MAX = 2000
 BLOCK_DEFAULT = 100
+
+
+def _block_flip(v):
+    """Stored block value <-> what the slider shows (its own inverse).
+    Stored = movement threshold (lower blocks more); shown = sensitivity
+    (higher blocks more), 2026-11-30. Stored values keep their meaning."""
+    return BLOCK_MIN + BLOCK_MAX - int(v)
+
+
 PRIORITY_MIN = 0
 PRIORITY_MAX = 100
 PRIORITY_DEFAULT = 0
@@ -118,6 +127,8 @@ class GestureOptionsPopup:
         self.meter_bar = None
         self.meter_label = None
         self._meter_after_id = None
+        self._details = None        # the Details sub-panel's body, if open
+        self._off_vars = []
 
     def open(self, gesture: str):
         if self.top is not None:
@@ -147,13 +158,13 @@ class GestureOptionsPopup:
 
         self._col = left
         self._build_gain_section()
-        self._build_curve_section()
+        # Response curve, slider limits and the per-gesture switches for
+        # the automatic corrections live behind the Details button under
+        # the sensitivity (2026-12-01).
         # Hold time is now exposed for every gesture (not just
         # close-eye). Default 0 = no hold.
         self._build_hold_section()
         self._build_chattering_section()
-        self._build_limit_section()
-        self._build_floor_section()
         self._col = right
         self._build_motion_freeze_section()
         self._build_block_section()
@@ -218,6 +229,13 @@ class GestureOptionsPopup:
             master=row, textvariable=self.gain_var, width=64)
         self.gain_entry.pack(side="left")
 
+        drow = customtkinter.CTkFrame(
+            master=self._col, fg_color="transparent")
+        drow.pack(padx=20, pady=(8, 0), anchor="w")
+        customtkinter.CTkButton(
+            drow, text=t("Details"), width=120,
+            command=self._open_details).pack(side="left")
+
         # Seed from config
         current = float(self._gesture_gains().get(self.gesture, 1.0))
         slider_pos = int(round(current * GAIN_DIVISOR))
@@ -231,6 +249,57 @@ class GestureOptionsPopup:
 
     def _gesture_gains(self):
         return dict(ConfigManager().config.get("gesture_gains", {}) or {})
+
+    # ---------------------------------------------------------------- #
+    # Details: response curve, slider limits, automatic corrections
+    # ---------------------------------------------------------------- #
+
+    def _open_details(self):
+        host = getattr(self, "_host", None)
+        if host is None or self.gesture is None:
+            return
+        body = host.push(f"{t(self.gesture)} {t('Details')}",
+                         on_close=self._details_closed)
+        self._details = body
+        prev, self._col = self._col, body
+        try:
+            self._build_curve_section()
+            self._build_limit_section()
+            self._build_floor_section()
+            self._build_auto_off_section()
+        finally:
+            self._col = prev
+
+    def _details_closed(self):
+        self._details = None
+        self._off_vars = []
+
+    def _build_auto_off_section(self):
+        """Leave this gesture out of the automatic direction / threshold
+        corrections (Advanced settings). (The automatic sensitivity
+        correction it could also be left out of was removed on
+        2026-12-06; the threshold one was added on 2026-12-14.)"""
+        from src import auto_thresh, pose_level
+        self._off_vars = []
+        for i, (key, label) in enumerate((
+                (pose_level.OFF_KEY,
+                 "Disable automatic direction correction"),
+                (auto_thresh.OFF_KEY,
+                 "Disable automatic threshold correction"))):
+            var = tk.BooleanVar(value=bool(
+                (ConfigManager().config.get(key, {}) or {}).get(
+                    self.gesture, False)))
+            self._off_vars.append(var)     # a dropped tk var is unset
+            row = customtkinter.CTkFrame(
+                master=self._col, fg_color="transparent")
+            row.pack(padx=20, pady=((16, 2) if i == 0 else (8, 2)),
+                     anchor="w")
+            customtkinter.CTkCheckBox(
+                row, text=t(label), variable=var,
+                onvalue=True, offvalue=False,
+                command=lambda k=key, v=var: self._save_strong(
+                    k, bool(v.get()))).pack(side="left")
+            HelpIcon(row, label).pack(side="left", padx=(8, 0))
 
     def _on_gain_drag(self, value):
         self._gain_dragging = True
@@ -656,7 +725,7 @@ class GestureOptionsPopup:
             master=brow, textvariable=self.block_var, width=64)
         self.block_entry.pack(side="left")
         bcur = int(self._block_sens_map().get(self.gesture, BLOCK_DEFAULT))
-        bcur = max(BLOCK_MIN, min(BLOCK_MAX, bcur))
+        bcur = _block_flip(max(BLOCK_MIN, min(BLOCK_MAX, bcur)))
         self.block_slider.set(bcur)
         self.block_var.trace_vdelete("w", self._block_trace_id)
         self.block_var.set(str(bcur))
@@ -729,7 +798,7 @@ class GestureOptionsPopup:
     def _on_block_release(self, _e):
         self._block_dragging = False
         m = self._block_sens_map()
-        m[self.gesture] = int(self.block_slider.get())
+        m[self.gesture] = _block_flip(self.block_slider.get())
         ConfigManager().set_temp_config("gesture_block_sensitivity", m)
         ConfigManager().apply_config()
 
@@ -747,7 +816,7 @@ class GestureOptionsPopup:
         self.block_slider.set(v)
         if not self._block_dragging:
             m = self._block_sens_map()
-            m[self.gesture] = v
+            m[self.gesture] = _block_flip(v)
             ConfigManager().set_temp_config(
                 "gesture_block_sensitivity", m)
             ConfigManager().apply_config()
@@ -1100,7 +1169,8 @@ class GestureOptionsPopup:
         if self.top is None or self.meter_bar is None:
             return
         try:
-            bs = FaceMesh().get_blendshapes()
+            from src.controllers.keybinder import Keybinder
+            bs = Keybinder().gesture_values()
             if bs is not None and self.gesture in shape_list.blendshape_indices:
                 idx = shape_list.blendshape_indices[self.gesture]
                 if idx < len(bs):
@@ -1117,6 +1187,10 @@ class GestureOptionsPopup:
                     per_gain = float(self._gesture_gains().get(
                         self.gesture, 1.0))
                     gained = max(0.0, shaped * global_gain * per_gain)
+                    # The value it was actually judged on, when bound.
+                    judged = Keybinder().judged_value(self.gesture)
+                    if judged is not None:
+                        gained = judged
                     # Bar full = the gesture's slider ceiling, so it tracks
                     # the rescaled threshold slider / sub-monitor meter.
                     # ...and empty = its floor.
@@ -1144,6 +1218,9 @@ class GestureOptionsPopup:
         self.meter_bar = None
         self.meter_label = None
         h = getattr(self, "_host", None)
+        d = getattr(self, "_details", None)
+        if h is not None and d is not None:
+            h.pop(d)            # the Details panel sits on top of ours
         if h is not None and self.top is not None:
             h.pop(self.top)
         self._window = None

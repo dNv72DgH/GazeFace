@@ -246,7 +246,7 @@ class FrameCamPreview(SafeDisposableFrame):
         self.status_value.configure(
             text=t("Enabled") if on else t("Disabled"),
             text_color=ACCENT if on else MUTED)
-        self.status_detail.configure(text="")
+        self.status_detail.configure(text="", text_color=MUTED)
         self.status_action.configure(text="")
 
     def enter(self):

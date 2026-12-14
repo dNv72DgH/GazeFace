@@ -114,18 +114,26 @@ class TaskKiller(metaclass=Singleton):
         identifies it."""
         try:
             parent = psutil.Process(os.getpid())
-            skip = {int(p) for p in (skip_pids or ())}
             try:
                 from src import sentinel as _sentinel
                 sp = _sentinel.sentinel_pid()
-                if sp:
-                    skip.add(int(sp))
                 sentinel_names = _sentinel.SENTINEL_PROC_NAMES
             except Exception:
+                sp = None
                 sentinel_names = ("GazeFace_Sub.exe",)
-            children = [c for c in parent.children(recursive=True)
-                        if c.pid not in skip
-                        and not _is_named(c, sentinel_names)]
+            # The replacement's pid and the snapshot of children are taken
+            # under _spawn_lock together: a spawn by the other exit path
+            # between the two put the brand-new replacement in the
+            # snapshot without its pid in `skip`, and it was terminated.
+            with cls._spawn_lock:
+                skip = {int(p) for p in (skip_pids or ())}
+                if cls._spawned_pid:
+                    skip.add(int(cls._spawned_pid))
+                if sp:
+                    skip.add(int(sp))
+                children = [c for c in parent.children(recursive=True)
+                            if c.pid not in skip
+                            and not _is_named(c, sentinel_names)]
             if not children:
                 return
             logger.info("Kill children of %s (%s): %s",

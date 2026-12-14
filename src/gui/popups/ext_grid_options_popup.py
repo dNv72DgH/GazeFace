@@ -124,6 +124,13 @@ class ExtGridOptionsPopup:
         customtkinter.CTkButton(srow, text=t("Apply"), width=70,
                                 command=self._save_size).pack(side="left")
 
+        # Shortcut key that opens this tool (external switch).
+        from src.gui.popups.switch_key_row import build_switch_key_row
+        build_switch_key_row(
+            left, self.master,
+            {"clipboard": "gaze_clipboard",
+             "task_switcher": "gaze_taskswitch"}.get(self.cfg_key, ""))
+
         # --- clipboard: manage / pin list (above transparency) ---
         # One button — the manage screen has its own history/pinned toggle.
         if self.clipboard:

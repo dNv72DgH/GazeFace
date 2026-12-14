@@ -61,6 +61,9 @@ app = Analysis(
                     # install's configs/ first, and only falls back here.
                     ('configs_template','configs_template'),
                     ('src/gui/qt_overlay/overlay.qml', 'src/gui/qt_overlay'),
+                    # Compiled from ripple.frag with PySide6's qsb (see
+                    # the command at the top of ripple.frag).
+                    ('src/gui/qt_overlay/ripple.frag.qsb', 'src/gui/qt_overlay'),
                     (ctk_init.parent.as_posix(), 'customtkinter')] + mp_extra_datas,
     # comtypes' generated UI Automation wrapper (src/click_snap.py): a
     # frozen app cannot generate it at run time, so it ships pre-built.

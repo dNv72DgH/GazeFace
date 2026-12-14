@@ -267,6 +267,8 @@ Functions you can bind:
 - **Reset cursor to center**
 - **Switch focus between monitors** — moves the pointer to another monitor.
 
+**Shortcut key (external switch)**: switched on in a function's "Action options", an external switch that Windows sees as a keyboard (an accessibility switch, for example) runs that function. The default keys are Win + Shift + a letter that nothing else uses; change them with "Assign" ("Default" in that screen puts the default back). Works while no face is in view, too.
+
 #### Gaze Jump
 
 Moves the pointer near where you are looking. Webcam gaze detection has limited accuracy, so it only takes you to the rough area; together with Gaze move or head tracking it gets you there precisely and quickly. A gaze calibration is needed first.
@@ -312,6 +314,7 @@ These belong to the gesture and carry over if you bind it to a different functio
 - **Block simultaneous input** — while this gesture is moving, gestures with a lower priority are ignored (**Movement sensitivity**, **Priority**).
 - **Disable on strong reaction** — keeps a gesture from misfiring when you laugh suddenly and the like (**Sensitivity**, **Disabled time (s)**).
 - **Chattering prevention** — stops a click or other input from being entered several times in a row by accident. After any input, this gesture's clicks and key presses are ignored for the **Interval (ms)** (recommended on).
+- **Details → Disable automatic direction correction / Disable automatic threshold correction** — leaves this gesture out of that automatic correction (Advanced settings).
 
 ### Keyboard
 
@@ -381,14 +384,16 @@ With **Advanced → Calibration → Number of points → 8 points**, the run tak
 ### Advanced
 
 - **Gesture sensitivity → Overall sensitivity** — a multiplier on every gesture value. Raise it if even strong expressions do not respond; lower it if slight movements cause accidental clicks.
+- **Gesture sensitivity → Automatic direction correction (in testing)** — reduces the false inputs you get when only turning or tilting your face, without changing your expression, moves the gesture values. Once switched on it starts learning by itself and becomes more accurate the more you use it. What it learns is kept per camera; "Reset the correction" starts over. Off by default.
+- **Gesture sensitivity → Automatic threshold correction (in testing)** — raises and lowers the thresholds by itself to follow the drift of the gesture values, which move even while you are doing nothing, so you need not set them again each time your posture or the light changes. The corrected threshold is shown as a dividing line on the meter. Off by default.
 - **Sub-monitor** — opacity and size.
 - **Startup** (full edition)
   - **At sign-in (starts on the sign-in screen etc.)** — starts an ultra-light edition on the Windows sign-in screen, meant for typing with the on-screen keyboard. Only mouse operation, Gaze Jump and Gaze move are available, and their animations are not drawn. A band at the top of the screen shows "Face control on / off" or "Face not detected".
   - **After sign-in (starts on the desktop, UAC prompts etc.)** — starts automatically after you sign in. On UAC prompts the lite edition starts so you can answer them.
   - If Windows asks for permission when you change these, choose "Yes".
 - **Startup and window** — **Page at startup** (Home / last page used), **Allow multiple instances** (normally not needed; instances fight over the camera and become unstable).
-- **Calibration** — **Confirm before running**, **Number of points** (16 points / 8 points, about 20 s).
-- **Auto recovery** — when an error occurs, GazeFace tries to restart itself so you are not left unable to operate the PC. If the settings are broken, it restores an earlier backup (made automatically every day) and restarts. While face control is on, if the camera signal is lost or no face is found for the **Threshold (seconds)**, it reopens the camera and rebuilds face detection.
+- **Calibration** — **Confirm before running**, **Play a sound** (a soft chime each time a new dot appears), **Number of points** (16 points / 8 points, about 20 s).
+- **Auto recovery** — when an error occurs, GazeFace tries to restart itself so you are not left unable to operate the PC. If the settings are broken, it restores an earlier backup (made automatically every day) and restarts. While face control is on, if the camera signal is lost for the **Threshold (seconds)**, it reopens the camera and rebuilds face detection.
 - **Language** — English / Japanese (after a restart).
 - **Updates → Notify me of updates**
 - **About GazeFace** — version, edition (Full Edition / Standard Edition) and other details.

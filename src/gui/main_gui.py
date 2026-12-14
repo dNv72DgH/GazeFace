@@ -23,6 +23,7 @@ from PIL import Image
 import src.gui.frames as frames
 import src.gui.pages as pages
 import src.ui_heartbeat as ui_heartbeat
+
 from src.gui.panel_host import PanelHost, set_panel_host
 from src.config_manager import ConfigManager
 from src.controllers import MouseController
@@ -36,6 +37,9 @@ from src.gui import app_icon  # noqa: E402
 app_icon.install()
 
 logger = logging.getLogger("MainGUi")
+
+# Liveness beacon period (see _ui_beat_tick).
+UI_BEAT_MS = 200
 
 
 class MainGui():
@@ -113,7 +117,7 @@ class MainGui():
         # Scheduled, not called: the first beat must land once mainloop is
         # actually running, so a slow UI build isn't read as a stall.
         try:
-            self.tk_root.after(1000, self._ui_beat_tick)
+            self.tk_root.after(UI_BEAT_MS, self._ui_beat_tick)
         except Exception:
             pass
 
@@ -199,8 +203,37 @@ class MainGui():
         # First launch: once the window is up, offer the calibration.
         self.tk_root.after(1500, self._maybe_first_calibration)
 
+        # Start-up: put the pointer in the middle of the window (user
+        # request 2026-11-30), once it is mapped at its restored place.
+        self.tk_root.after(500, self._pointer_to_window_center)
+
+    def _pointer_to_window_center(self):
+        """Move the mouse pointer to the centre of the main window.
+        Skipped while the window is hidden or minimised. The window rect
+        and SetCursorPos share this thread's DPI context, so no scaling."""
+        try:
+            import ctypes
+            from ctypes import wintypes
+            u32 = ctypes.windll.user32
+            hwnd = int(self.tk_root.wm_frame(), 16)
+            if not u32.IsWindowVisible(hwnd) or u32.IsIconic(hwnd):
+                return
+            r = wintypes.RECT()
+            if not u32.GetWindowRect(hwnd, ctypes.byref(r)):
+                return
+            x, y = (r.left + r.right) // 2, (r.top + r.bottom) // 2
+            u32.SetCursorPos(x, y)
+            logger.info("start-up: pointer to window centre %d,%d", x, y)
+        except Exception as e:
+            logger.error("start-up pointer move failed: %s", e)
+
     def _ui_beat_tick(self):
-        """Stamp the tk-main-thread liveness beacon once a second."""
+        """Stamp the tk-main-thread liveness beacon every UI_BEAT_MS.
+
+        Often, not once a second: the stuck-input janitor reads a beacon
+        2 s old as a wedged UI (keybinder.STALL_HOLD_RELEASE_S); with a
+        1 s beat a hitch of only about 1 s already released held
+        buttons."""
         try:
             ui_heartbeat.beat()
         except Exception:
@@ -217,7 +250,7 @@ class MainGui():
         except Exception:
             pass
         try:
-            self.tk_root.after(1000, self._ui_beat_tick)
+            self.tk_root.after(UI_BEAT_MS, self._ui_beat_tick)
         except Exception:
             pass
 
@@ -305,14 +338,17 @@ class MainGui():
             # A new or switched-to profile may have no calibration yet.
             self.tk_root.after(800, self._maybe_first_calibration)
             logger.info("refresh_profile")
-            # Only pages that exist: one not built yet reads the new
-            # profile when it is first opened.
-            for name in ("page_gestures", "page_home", "page_cursor",
-                         "page_keyboard", "page_advanced",
-                         "page_extensions"):
-                page = self.pages.get(name)
-                if page is not None:
-                    page.refresh_profile()   # home: camera + profiles
+            # Every page built so far (one not built yet reads the new
+            # profile when it is first opened); a fixed list once left out
+            # the bookmarks page, which kept the old profile's rows.
+            for name, page in list(self.pages.items()):
+                fn = getattr(page, "refresh_profile", None)
+                if page is None or fn is None:
+                    continue
+                try:
+                    fn()                     # home: camera + profiles
+                except Exception as e:
+                    logger.error("refresh_profile %s: %s", name, e)
 
     def cam_preview_callback(self, function_name, args: dict, **kwargs):
         logger.info(f"cam_preview_callback {function_name} with {args}")
@@ -579,6 +615,10 @@ class MainGui():
 
     def save_window_pos(self):
         try:
+            # Minimised, Windows reports -32000,-32000: keep the last good
+            # position instead.
+            if self.tk_root.wm_state() == "iconic":
+                return
             self.tk_root.update_idletasks()
             x = int(self.tk_root.winfo_x())
             y = int(self.tk_root.winfo_y())

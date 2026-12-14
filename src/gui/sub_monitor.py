@@ -34,6 +34,7 @@ indicator. Position is persisted app-wide.
 """
 
 import logging
+import math
 import time
 import tkinter as tk
 
@@ -369,6 +370,11 @@ class GestureSubMonitor:
             "fill": c.create_arc(a0, a0, a1, a1, start=ARC_START,
                                  extent=0, style=tk.ARC, outline=BAR_IDLE,
                                  width=self._arc_w, tags="dial"),
+            # The threshold now, when automatic threshold correction
+            # moves it: a line across the stroke.
+            # In the threshold slider's colour (2026-12-06).
+            "mark": c.create_line(0, 0, 0, 0, fill=_slider_color(), width=3,
+                                  state="hidden", tags="dial"),
         }
 
     def _set(self, key, **kw):
@@ -760,6 +766,7 @@ class GestureSubMonitor:
         self._set("track", outline=BAR_FACE_OFF if face_off else BAR_TRACK)
         if not snap:
             self._set("fill", extent=0)
+            self._mark(None)
             return
 
         lead = self._pick_leader(snap, time.monotonic())
@@ -788,6 +795,34 @@ class GestureSubMonitor:
         # coarse enough that a steady gesture does not redraw every tick.
         extent = -round(ARC_SWEEP * frac * 2) / 2.0
         self._set("fill", extent=extent, outline=color)
+        self._mark(None if inactive else
+                   (_thres - floor) / (ceil - floor))
+
+    def _mark(self, frac):
+        """Threshold line at `frac` of the sweep (None = hidden); shown
+        only while automatic threshold correction is on."""
+        try:
+            from src import auto_thresh
+            from src.config_manager import ConfigManager
+            if auto_thresh.strength(ConfigManager().config) <= 0:
+                frac = None
+        except Exception:
+            frac = None
+        if frac is None:
+            self._set("mark", state="hidden")
+            return
+        frac = min(1.0, max(0.0, frac))
+        ang = math.radians(ARC_START - ARC_SWEEP * round(frac * 400) / 400)
+        cx = self._dial / 2.0
+        r = cx - self._inset
+        h = self._arc_w / 2.0
+        pts = tuple(round(v, 1) for v in (
+            cx + (r - h) * math.cos(ang), cx - (r - h) * math.sin(ang),
+            cx + (r + h) * math.cos(ang), cx - (r + h) * math.sin(ang)))
+        if self._last.get("mark_xy") != pts:
+            self._last["mark_xy"] = pts
+            self._canvas.coords(self._items["mark"], *pts)
+        self._set("mark", state="normal")
 
     def destroy(self):
         self._visible = False
@@ -797,3 +832,14 @@ class GestureSubMonitor:
             except Exception:
                 pass
             self._win = None
+
+
+def _slider_color():
+    """The threshold slider's colour (theme), for the threshold mark
+    (2026-12-06 "メーターの黒線をスライダの色に")."""
+    try:
+        import customtkinter
+        c = customtkinter.ThemeManager.theme["CTkSlider"]["button_color"]
+        return c[0] if isinstance(c, (list, tuple)) else c
+    except Exception:
+        return "#D9622B"

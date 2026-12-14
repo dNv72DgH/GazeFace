@@ -625,7 +625,8 @@ class FrameSelectKeyboard(SafeDisposableScrollableFrame):
 
     def update_volume_preview(self):
 
-        bs = FaceMesh().get_blendshapes()
+        from src.controllers.keybinder import Keybinder
+        bs = Keybinder().gesture_values()
         # Mirror Keybinder's full pipeline (curve -> global gain -> per
         # gesture gain) so the preview tracks exactly what the
         # threshold compare sees.
@@ -651,6 +652,10 @@ class FrameSelectKeyboard(SafeDisposableScrollableFrame):
                 RESPONSE_CURVES["linear"])
             shaped = curve_fn(max(0.0, min(1.0, raw)))
             gained = max(0.0, shaped * global_gain * per_gain)
+            # The value the key press was actually judged on, if any.
+            judged = Keybinder().judged_value(div["selected_gesture"])
+            if judged is not None:
+                gained = judged
             # Scale to slider's range so "bar full" matches "slider at
             # the right edge". Bar still clips to [0, 1] visually.
             div["volume_bar"].set(min(1.0, gained / SLIDER_MAX_THRES))

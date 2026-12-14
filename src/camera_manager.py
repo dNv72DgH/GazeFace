@@ -27,6 +27,7 @@ from PIL import Image
 import src.utils as utils
 from src import app_status
 from src import desktop_guard
+from src import light_watch
 from src import restart
 from src.config_manager import ConfigManager
 from src.controllers import MouseController
@@ -186,6 +187,22 @@ class CameraManager(metaclass=Singleton):
 
 class ThreadCameras():
 
+    # The camera in use. Every assignment also tells camera_names, so the
+    # corrections learned per camera (auto_sens, pose_level) follow it
+    # (2026-12-03 "補正値をカメラごとに保存").
+    @property
+    def curr_id(self):
+        return self.__dict__.get("_curr_id")
+
+    @curr_id.setter
+    def curr_id(self, value):
+        self.__dict__["_curr_id"] = value
+        try:
+            from src.utils import camera_names
+            camera_names.set_current(value)
+        except Exception as e:
+            logger.debug("camera key not set: %s", e)
+
     def __init__(self, frame_buffers: dict):
         logger.info("Intializing Threadcamera")
         self.lock = threading.Lock()
@@ -219,6 +236,7 @@ class ThreadCameras():
         # again now and then; taken back as soon as it opens.
         self.preferred_pending = None
         self.preferred_until = 0.0
+        self._preferred_probe = None    # open of preferred_pending running
 
         self.loop_exe = Thread(target=self.read_camera_loop,
                                args=(self.stop_flag,),
@@ -335,9 +353,19 @@ class ThreadCameras():
                 old = self.caps[cid]
                 self.caps[cid] = None
                 # Release on a throwaway thread — release() can itself
-                # block on a dead device.
-                Thread(target=lambda c=old: self._safe_release(c),
-                       daemon=True).start()
+                # block on a dead device — but WAIT for it (up to
+                # RELEASE_WAIT_S) before opening again. Opening while the
+                # old handle is still open gives a capture that never
+                # returns a frame (measured: 40 of 40 reads failed vs 0
+                # after a finished release). Every reopen of a working
+                # camera (the no-face reopen every 30 s) left it dead for
+                # ~16 s until the "degraded" path reopened it again.
+                done, _ = self._timed_call(self._safe_release,
+                                           self.RELEASE_WAIT_S, old)
+                if not done:
+                    logger.warning("Camera %s release still blocked after "
+                                   "%.0f s - opening anyway", cid,
+                                   self.RELEASE_WAIT_S)
 
             # The VideoCapture constructor can block on a flaky DSHOW
             # device, so run the reopen on a daemon thread with a
@@ -422,14 +450,21 @@ class ThreadCameras():
         (blocking is fine here)."""
         logger.warning("Rescanning all cameras for a working device...")
         # Release all current captures (each on a throwaway thread, since
-        # release() can block on a dead device).
+        # release() can block on a dead device), waiting up to
+        # RELEASE_WAIT_S for each: probing an index whose old handle is
+        # still open gives a capture that never returns a frame (see
+        # reopen_current_camera).
         try:
             for cid in list(self.caps.keys()):
                 cap = self.caps.get(cid)
-                if cap is not None:
-                    Thread(target=lambda c=cap: self._safe_release(c),
-                           daemon=True).start()
                 self.caps[cid] = None
+                if cap is not None:
+                    done, _ = self._timed_call(self._safe_release,
+                                               self.RELEASE_WAIT_S, cap)
+                    if not done:
+                        logger.warning("Camera %s release still blocked "
+                                       "after %.0f s", cid,
+                                       self.RELEASE_WAIT_S)
         except Exception as e:
             logger.error("rescan release failed: %s", e)
 
@@ -472,6 +507,10 @@ class ThreadCameras():
     PREFERRED_RETRY_FOR_S = 300.0
     PREFERRED_RETRY_EVERY_S = 10.0
 
+    # How long a reopen / rescan waits for the old capture to be released
+    # before opening the device again (release can hang on a dead device).
+    RELEASE_WAIT_S = 3.0
+
     @staticmethod
     def _configured_id():
         try:
@@ -489,9 +528,20 @@ class ThreadCameras():
         self.preferred_pending = preferred
         self.preferred_until = time.time() + self.PREFERRED_RETRY_FOR_S
 
+    # A try of the camera chosen in the settings that has not finished
+    # after this long is given up (its capture is released if it ever
+    # arrives) and a new one may start.
+    PREFERRED_PROBE_GIVE_UP_S = 20.0
+
     def retry_preferred(self) -> None:
         """Camera thread only: try the camera chosen in the settings
-        again, and switch back to it if it opens."""
+        again, and switch back to it if it opens.
+
+        The open runs on its own thread: the camera being waited for is
+        typically still held by another process, and an open of it can
+        block for seconds - on this thread that froze head tracking every
+        PREFERRED_RETRY_EVERY_S. `finish_preferred_probe` switches over
+        once it has opened."""
         cid = self.preferred_pending
         if cid is None:
             return
@@ -500,9 +550,60 @@ class ThreadCameras():
                         "camera %s", cid, self.curr_id)
             self.preferred_pending = None
             return
-        if self._open_sync_guarded(cid, 6.0):
-            logger.info("Camera %s opens again - switching back to it", cid)
-            self._do_pick(cid)
+        probe = self._preferred_probe
+        if probe is not None:
+            if (time.time() - probe["t"]
+                    < self.PREFERRED_PROBE_GIVE_UP_S):
+                return                          # still opening
+            self._preferred_probe = None
+            probe["abandoned"] = True
+            if probe["done"].is_set():          # finished just now
+                c = probe["tmp"].get(probe["cid"])
+                if c is not None:
+                    Thread(target=lambda c=c: self._safe_release(c),
+                           daemon=True).start()
+            logger.warning("Camera %s open still blocked after %.0f s",
+                           probe["cid"], self.PREFERRED_PROBE_GIVE_UP_S)
+        probe = {"cid": cid, "t": time.time(), "tmp": {},
+                 "done": threading.Event(), "abandoned": False}
+
+        def _open(p=probe):
+            try:
+                utils.reopen_camera_sync(p["tmp"], p["cid"])
+            except Exception as e:
+                logger.error("camera %s open failed: %s", p["cid"], e)
+            finally:
+                p["done"].set()
+                if p["abandoned"]:
+                    c = p["tmp"].get(p["cid"])
+                    if c is not None:
+                        self._safe_release(c)
+        self._preferred_probe = probe
+        Thread(target=_open, name="PreferredCameraProbe",
+               daemon=True).start()
+
+    def finish_preferred_probe(self) -> None:
+        """Camera thread only, every pass: switch to the camera chosen
+        in the settings once its background open (retry_preferred) has
+        succeeded."""
+        probe = self._preferred_probe
+        if probe is None or not probe["done"].is_set():
+            return
+        self._preferred_probe = None
+        cid = probe["cid"]
+        cap = probe["tmp"].get(cid)
+        if cap is None:
+            return
+        if (self.preferred_pending != cid or self.caps is None
+                or self.caps.get(cid) is not None):
+            # Another camera was chosen meanwhile, or this one is open
+            # already: the probe's capture is not wanted.
+            Thread(target=lambda c=cap: self._safe_release(c),
+                   daemon=True).start()
+            return
+        self.caps[cid] = cap
+        logger.info("Camera %s opens again - switching back to it", cid)
+        self._do_pick(cid)
 
     def _abandon_cap(self, cid, cap, old_pool=None):
         """Give up on a capture whose read() is stuck. Drop our
@@ -787,6 +888,10 @@ class ThreadCameras():
 
             now = time.time()
 
+            try:
+                self.finish_preferred_probe()
+            except Exception as e:
+                logger.error("preferred camera switch failed: %s", e)
             if (self.preferred_pending is not None
                     and now - last_preferred_try
                     >= self.PREFERRED_RETRY_EVERY_S):
@@ -1010,6 +1115,9 @@ class ThreadCameras():
                     do_recover()
             else:
                 slow_reads = 0
+
+            # Exposure kept steady (src/light_watch.py).
+            light_watch.tick(cap)
 
             frame.flags.writeable = False
             h, w, _ = frame.shape

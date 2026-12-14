@@ -27,6 +27,11 @@ each has a reason; kept in one place so the two grids cannot drift apart:
     confirm_ms confirms it, once per selection. A tick on another cell
     restarts the dwell (or a long-selected cell would fire the instant
     the gaze passed back over it); a blink does NOT restart it;
+  * hold after a confirm - when a confirm changes the cells (list switch,
+    paging), the gaze is still on that cell; it does not dwell-confirm
+    again until the gaze has left it (or the list switch cell, the same
+    cell in both lists, flipped back and forth for as long as it was
+    looked at);
   * gaps - blink / face-lost ticks do not count toward either timer:
     both are shifted forward by the gap's length when gaze returns, so a
     long eye-close cannot fire the confirm the moment the eyes open.
@@ -61,6 +66,7 @@ class GazeSelector:
         self._blink_until = 0.0
         self._gap_since = None
         self.reset_selection()
+        self._hold = None
 
     def reset_selection(self):
         """Forget the selection (the cells changed under it, e.g. paging).
@@ -68,7 +74,12 @@ class GazeSelector:
         None = nothing committed yet. Nothing counts as selected until
         the gaze commits a cell, or dwell-confirm would fire the
         pre-highlighted top-left cell by itself.
+        A cell just confirmed is held: no dwell on it until the gaze has
+        left it.
         """
+        cur = getattr(self, "cur", None)
+        self._hold = (cur if cur is not None
+                      and getattr(self, "_confirm_done", False) else None)
         self.cur = None
         self._cand = None
         self._cand_since = 0.0
@@ -148,8 +159,10 @@ class GazeSelector:
             self._confirm_done = False
 
         confirm = False
+        if self._hold is not None and cell != self._hold:
+            self._hold = None
         if self.confirm_ms > 0:
-            if cell != self.cur:
+            if cell != self.cur or cell == self._hold:
                 self._sel_since = None
             elif self._sel_since is None:
                 self._sel_since = now           # dwell starts on arrival

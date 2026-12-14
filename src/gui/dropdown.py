@@ -321,7 +321,8 @@ class Dropdown:
             return
         try:
             from src.controllers.keybinder import RESPONSE_CURVES
-            bs = FaceMesh().get_blendshapes()
+            from src.controllers.keybinder import Keybinder
+            bs = Keybinder().gesture_values()
             if bs is not None:
                 global_gain = float(
                     ConfigManager().config.get("gesture_gain", 3.0))

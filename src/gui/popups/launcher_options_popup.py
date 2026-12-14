@@ -619,6 +619,10 @@ class LauncherOptionsPopup:
                 command=self._open_color_settings).pack(
                     padx=20, pady=(12, 4), anchor="w")
 
+            # Shortcut key that opens the launcher (external switch).
+            from src.gui.popups.switch_key_row import build_switch_key_row
+            build_switch_key_row(left, self.master, "gaze_launcher")
+
             section_with_help(right, t("Launcher gestures"), "Launcher gestures",
                               pady=(14, 2))
             # Master-detail: pick a function (confirm/back/exit…) then check
@@ -1444,9 +1448,21 @@ class KeyScanDialog:
         self._main = None
         self._mod_vars = {}
 
-    def open(self, on_ok):
+    def open(self, on_ok, hotkey=False, initial=None, default=None):
+        """hotkey: capturing a shortcut key for an external switch
+        (src/switch_keys.py): the switch hook is paused meanwhile, so the
+        key reaches this dialog, and a key without a name is kept by its
+        virtual-key code. initial: a combo to start from. default: a
+        combo a "Default" button puts back (confirmed with OK)."""
         self.on_ok = on_ok
         self._main = None
+        self._hotkey = bool(hotkey)
+        if self._hotkey:
+            try:
+                from src import switch_keys
+                switch_keys.pause(True)
+            except Exception:
+                pass
         from src.gui.panel_host import panel_host
         host = panel_host()
         if host is None:
@@ -1472,12 +1488,18 @@ class KeyScanDialog:
         self.lbl = customtkinter.CTkLabel(body, text="—")
         self.lbl.cget("font").configure(size=24, weight="bold")
         self.lbl.pack(padx=20, pady=12)
+        self._set_combo(initial)
         brow = customtkinter.CTkFrame(body, fg_color="transparent")
         brow.pack(pady=14)
         customtkinter.CTkButton(brow, text=t("OK"), width=80,
                                 command=self._ok).pack(side="left", padx=6)
         customtkinter.CTkButton(brow, text=t("Clear"), width=80,
                                 command=self._clear).pack(side="left", padx=6)
+        if default:
+            customtkinter.CTkButton(
+                brow, text=t("Default"), width=80,
+                command=lambda: self._set_combo(default)).pack(
+                    side="left", padx=6)
         # Capture the main key. Esc is a normal capturable key here (NOT a
         # close shortcut). Modifier keysyms are ignored (use the boxes).
         tl = body.winfo_toplevel()
@@ -1487,6 +1509,17 @@ class KeyScanDialog:
             tl.focus_set()
         except Exception:
             pass
+
+    def _set_combo(self, combo):
+        self._main = None
+        for v in self._mod_vars.values():
+            v.set(False)
+        for k in combo or []:
+            if k in self._mod_vars:
+                self._mod_vars[k].set(True)
+            else:
+                self._main = k
+        self._refresh_lbl()
 
     def _combo(self):
         mods = [m for m in ("ctrl", "shift", "alt", "win")
@@ -1502,6 +1535,20 @@ class KeyScanDialog:
         if ks in _MOD_KEYSYMS:
             return "break"   # modifiers come from the checkboxes
         self._main = _map_keysym(ks)
+        if getattr(self, "_hotkey", False):
+            from src import switch_keys
+            # A switch that sends Win+Shift+J holds the modifiers itself:
+            # take them from the keyboard state, not only from the boxes
+            # (Tk's event state has no Win bit).
+            import ctypes
+            gak = ctypes.windll.user32.GetAsyncKeyState
+            for m, vks in (("ctrl", (0x11,)), ("shift", (0x10,)),
+                           ("alt", (0x12,)), ("win", (0x5B, 0x5C))):
+                self._mod_vars[m].set(
+                    any(gak(v) & 0x8000 for v in vks))
+            if switch_keys.name_vk(self._main) is None:
+                # On Windows a Tk key event's keycode is the virtual key.
+                self._main = "vk_%02x" % (int(event.keycode) & 0xFF)
         self._refresh_lbl()
         return "break"
 
@@ -1517,6 +1564,13 @@ class KeyScanDialog:
             cb(combo)
 
     def close(self):
+        if getattr(self, "_hotkey", False):
+            self._hotkey = False
+            try:
+                from src import switch_keys
+                switch_keys.pause(False)
+            except Exception:
+                pass
         tl = getattr(self, "_tl", None)
         bid = getattr(self, "_bind_id", None)
         if tl is not None and bid is not None:

@@ -396,6 +396,14 @@ class MainApp(gui.MainGui, Pipeline):
             logging.warning("UI thread was busy for %.0f ms (since the "
                             "previous pipeline tick)", (now - last) * 1000)
         try:
+            # External-switch shortcut keys pressed since the last tick
+            # (src/switch_keys.py). Before the pipeline: they must work
+            # with no face in view too.
+            try:
+                from src import switch_keys
+                switch_keys.drain()
+            except Exception as e:
+                logging.error("switch keys: %s", e)
             # Run detectors and controllers.
             t0 = time.monotonic()
             self.pipeline_tick()
@@ -474,8 +482,11 @@ if __name__ == "__main__":
                  desktop_guard.input_desktop(), _AT_LAUNCH)
 
     from src import single_instance
+    # A replacement from an automatic restart waits for the old copy's
+    # mutex to go (see single_instance.acquire).
     single_instance.acquire(
-        _CONFIGS_DIR, quiet=_AT_LAUNCH, scope="")
+        _CONFIGS_DIR, quiet=_AT_LAUNCH, scope="",
+        retry_s=20.0 if "--wait-pid" in sys.argv else 0.0)
 
     # One config snapshot per day, five kept. Every config write in the
     # app is a truncating rewrite, so a crash mid-write can leave a file

@@ -212,3 +212,23 @@ def force_top(hwnd):
     except Exception as e:
         logger.debug("force_top failed: %s", e)
         return False
+
+
+DWMWA_CLOAK = 13
+
+
+def set_cloak(hwnd, on):
+    """Cloak / uncloak a window (DWMWA_CLOAK). A cloaked window stays
+    "shown" with its swap chain and surface intact, but DWM leaves it out
+    of composition: nothing is drawn and nothing under it is blended.
+    Uncloaking is instant. Hiding and re-showing instead makes Windows set
+    the surface up again, and the first frames after that come out uneven.
+    Returns True on success."""
+    try:
+        v = ctypes.c_int(1 if on else 0)
+        return ctypes.windll.dwmapi.DwmSetWindowAttribute(
+            wintypes.HWND(int(hwnd)), DWMWA_CLOAK,
+            ctypes.byref(v), ctypes.sizeof(v)) == 0
+    except Exception as e:
+        logger.debug("set_cloak failed: %s", e)
+        return False

@@ -25,7 +25,6 @@ from src.i18n import t
 
 logger = logging.getLogger("PageAdvanced")
 
-
 JUMP_DELAY_MIN_MS = 100
 JUMP_DELAY_MAX_MS = 5000
 JUMP_DELAY_DEFAULT_MS = 1000
@@ -239,6 +238,60 @@ class PageAdvanced(SafeDisposableScrollableFrame):
         self.gain_entry.pack(side="left")
         self._entry_ok_color = self.gain_entry.cget("fg_color")
 
+        # Direction correction (src/pose_level.py) and threshold
+        # correction (src/auto_thresh.py): on/off checkboxes at 100%,
+        # off by default (2026-12-14 "各補正をデフォルトオフ、チェック
+        # ボタンに変更、100%固定に"; were 0..150% / 0..100% sliders).
+        # Help only behind "?" (2026-12-05 "説明削除 以後勝手に説明追加
+        # しない").
+        from src import auto_thresh, pose_level
+        from src.gui.help_icon import HelpIcon
+        self.poselevel_var = tkinter.BooleanVar(value=False)
+        self.autothr_var = tkinter.BooleanVar(value=False)
+        for key, label, var in (
+                (pose_level.CONFIG_KEY, "Automatic direction correction",
+                 self.poselevel_var),
+                (auto_thresh.CONFIG_KEY, "Automatic threshold correction",
+                 self.autothr_var)):
+            row = self._row_frame(pady=(10, 2))
+            customtkinter.CTkCheckBox(
+                master=row, text=t(label), variable=var,
+                onvalue=True, offvalue=False,
+                command=lambda k=key, v=var: self._on_correction_toggle(
+                    k, v)).pack(side="left")
+            HelpIcon(row, label).pack(side="left", padx=(8, 0))
+            if key == pose_level.CONFIG_KEY:
+                # Reset (2026-12-03 "自動向き補正にもリセットボタン追加");
+                # what is learned is kept per camera.
+                prow = self._row_frame(padx=50)
+                customtkinter.CTkButton(
+                    prow, text=t("Reset the correction"), width=180,
+                    command=self._on_poselevel_reset).pack(side="left")
+        self._load_corrections()
+
+
+    def _load_corrections(self):
+        from src import auto_thresh, pose_level
+        cfg = ConfigManager().config
+        try:
+            pv = float(cfg.get(pose_level.CONFIG_KEY, 0) or 0) > 0
+        except Exception:
+            pv = False
+        self.poselevel_var.set(pv)
+        self.autothr_var.set(auto_thresh.strength(cfg) > 0)
+
+    @staticmethod
+    def _on_correction_toggle(key, var):
+        ConfigManager().set_temp_config(key, 100 if var.get() else 0)
+        ConfigManager().apply_config()
+
+    def _on_poselevel_reset(self):
+        from src import pose_level
+        try:
+            pose_level.reset_current()
+        except Exception as e:
+            logger.warning("direction correction reset failed: %s", e)
+
     # Live blendshape debug panel was removed from this page — the
     # per-gesture meter + sensitivity controls live in the Gesture
     # List popup (Advanced → "Edit gesture list…") now.
@@ -301,6 +354,23 @@ class PageAdvanced(SafeDisposableScrollableFrame):
             command=lambda: ConfigManager().write_app_setting(
                 gaze_calibrator.CONFIRM_KEY,
                 bool(self.cal_confirm_var.get()))))
+
+        # A soft chime with each new target; turning it on plays one so
+        # the volume can be judged right away.
+        self.cal_sound_var = tkinter.BooleanVar(
+            value=gaze_calibrator.sound_enabled())
+
+        def _on_sound():
+            on = bool(self.cal_sound_var.get())
+            ConfigManager().write_app_setting(gaze_calibrator.SOUND_KEY, on)
+            if on:
+                from src import soft_chime
+                soft_chime.play()
+
+        self._grid(customtkinter.CTkCheckBox(
+            master=self, text=t("Play a sound"),
+            variable=self.cal_sound_var, onvalue=True, offvalue=False,
+            command=_on_sound))
 
         np_row = self._row_frame()
         customtkinter.CTkLabel(np_row, text=t("Number of points")).pack(
@@ -862,6 +932,9 @@ class PageAdvanced(SafeDisposableScrollableFrame):
         self.gain_entry_var.set(f"{gain_slider_pos / GAIN_DIVISOR:.1f}")
         self.gain_entry_trace_id = self.gain_entry_var.trace(
             "w", self.on_gain_entry_changed)
+
+        # Per-profile gesture corrections.
+        self._load_corrections()
 
         # Auto-recovery watchdog — reload on profile switch too, or the
         # page keeps showing (and re-saving) the previous profile's values.
