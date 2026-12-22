@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GazeFace — 顔だけでパソコンを操作</title>
+<meta name="description" content="GazeFace は Web カメラだけで Windows を操作できる無料・オープンソースのアプリです。頭の動きでポインタを動かし、表情でクリックやキー入力を行います。">
+<meta property="og:title" content="GazeFace — 顔だけでパソコンを操作">
+<meta property="og:description" content="Web カメラだけで Windows を操作できる無料・オープンソースのアプリ。">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://dnv72dgh.github.io/GazeFace/wordmark.png">
+<link rel="canonical" href="https://dnv72dgh.github.io/GazeFace/ja/">
+<link rel="alternate" hreflang="en" href="https://dnv72dgh.github.io/GazeFace/">
+<link rel="alternate" hreflang="ja" href="https://dnv72dgh.github.io/GazeFace/ja/">
+<link rel="alternate" hreflang="x-default" href="https://dnv72dgh.github.io/GazeFace/">
+<link rel="icon" href="../favicon.ico">
+<link rel="stylesheet" href="../style.css">
+<script>
+  // Coming here ends an earlier choice of the English page.
+  try { localStorage.removeItem("gazeface-lang"); } catch (e) {}
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <nav>
+      <a href="#why">特長</a>
+      <a href="#features">機能</a>
+      <a href="#start">使い方</a>
+      <a href="#faq">よくある質問</a>
+      <a href="../?lang=en" hreflang="en">English</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <img class="wordmark" src="../wordmark.png" alt="" width="1504" height="244">
+    <h1>Web カメラだけで、<br>顔でパソコンを操作する</h1>
+    <p class="lead">頭の動きでマウスポインタを動かし、口を開ける・眉を上げる・目を閉じるといった表情でクリックやキー入力を行います。視線・頭・表情を組み合わせ、手や腕を使えない方が介助なしで、仕事にも使えるレベルでパソコンを操作できることを目指した無料・オープンソースのアプリです。</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/dNv72DgH/GazeFace/releases/latest/download/GazeFace-Setup.exe">無料ダウンロード</a>
+      <a class="btn secondary" href="https://github.com/dNv72DgH/GazeFace/blob/main/README.ja.md">説明書を読む</a>
+    </div>
+    <p class="note">Windows 10 / 11（64 ビット）・一般的な Web カメラで動作</p>
+    <figure class="demo short">
+      <iframe src="https://www.youtube-nocookie.com/embed/2sqzHBde6Qs?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=2sqzHBde6Qs&amp;playsinline=1&amp;rel=0" title="GazeFace 紹介ショート動画" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <figcaption><a href="https://youtu.be/3g6_iSFBrsk">紹介動画をフルで見る（13 分）</a></figcaption>
+    </figure>
+    <script>
+      // YouTube embeds need a page URL (Referer). Opened as a local file
+      // they show "動画プレーヤーの設定エラー", so link out instead.
+      if (location.protocol === "file:") {
+        var f = document.querySelector(".demo.short iframe");
+        var a = document.createElement("a");
+        a.className = "yt-fallback"; a.href = "https://youtube.com/shorts/2sqzHBde6Qs";
+        a.textContent = "ショート動画を YouTube で見る（公開後はここで再生されます）";
+        f.replaceWith(a);
+      }
+    </script>
+  </div>
+
+  <section id="why">
+    <h2>仕事を諦めない人のための支援ソフト</h2>
+    <p class="pitch">これまでの支援ソフトの多くは、意思伝達や学習の用途に特化していました。現役世代が仕事を続けるための、<strong>業務に耐える機能</strong>を備えたものは多くありません。GazeFace は初めてパソコンを使う方だけでなく、<strong>仕事を諦めない人たち</strong>を強力にサポートします。</p>
+    <div class="grid">
+      <div class="card"><h3>業務に耐える機能</h3><p>キー入力やクリックを組み合わせたマクロを視線で呼び出せるランチャー、ドラッグ、ショートカット、クリップボード履歴、ウィンドウ切り替えまで。Windows のほぼ全操作をこなせます。</p></div>
+      <div class="card"><h3>ポインタを占有しない</h3><p>専用の視線入力装置のように、マウスポインタの制御を奪いません。手で動かすマウスや、今お使いの入力機器とそのまま併用できます。</p></div>
+      <div class="card"><h3>さまざまな症状・機器と組み合わせられる</h3><p>頭や表情が少しでも動けば全機能が使えます。そうではない方でも、外部スイッチにも対応しているので、ほとんどの機能が使用可能です。</p><p>症状に合わせて使う機能を増やしたり減らしたりでき、他の支援機器ともぶつかりません。</p></div>
+      <div class="card"><h3>シンプルな操作性と多彩な設定</h3><p>初心者も上級者も扱えます。</p></div>
+      <div class="card"><h3>疲れにくい</h3><p>頭・表情・視線を少しずつ使うので、負担が首や目の一か所に集中しません。長時間の作業を想定しています。</p></div>
+      <div class="card"><h3>Web カメラ1台・無料</h3><p>高価な専用機器は不要です。ダウンロードしてすぐに試せます。</p></div>
+    </div>
+  </section>
+
+  <section id="compare">
+    <h2>専用の視線入力装置との違い</h2>
+    <div class="table-scroll">
+      <table class="compare">
+        <thead><tr><th scope="col"></th><th scope="col">一般的な視線入力装置</th><th scope="col">GazeFace</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">必要な機器</th><td>専用のアイトラッカー</td><td class="gf">普通の Web カメラ1台</td></tr>
+          <tr><th scope="row">ポインタの動かし方</th><td>視線のみ</td><td class="gf">視線と頭の動き</td></tr>
+          <tr><th scope="row">クリック</th><td>一定時間見つめる・外部スイッチを押す</td><td class="gf">表情ジェスチャー・外部スイッチ</td></tr>
+          <tr><th scope="row">ポインタ制御</th><td>多くの場合、視線入力以外不可</td><td class="gf">占有しない。マウスや他の機器と併用可能</td></tr>
+          <tr><th scope="row">負担</th><td>目に集中</td><td class="gf">頭・表情・視線に分散</td></tr>
+          <tr><th scope="row">視線の精度</th><td>高い</td><td class="gf">低い。リンクやボタンへの吸着と視線移動機能、頭での微調整でマウス並みの精度を出す</td></tr>
+          <tr><th scope="row">設置難度</th><td>高め。位置やモニターサイズなど制限が多い</td><td class="gf">非常に低い。顔が映ってさえいれば、カメラが斜めにずれてもある程度操作可能</td></tr>
+          <tr><th scope="row">導入費用</th><td>数万〜数十万円</td><td class="gf">無料〜数千円</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="compare-note">視線入力装置の仕様は製品によって異なります。表は一般的な傾向です。</p>
+  </section>
+
+  <section id="features">
+    <h2>主な機能</h2>
+    <div class="grid">
+      <div class="card"><h3>ヘッドトラッキング</h3><p>頭の動きでポインタを移動。上下左右の速度を個別に調整できます。</p></div>
+      <div class="card"><h3>表情ジェスチャー</h3><p>20種類以上の表情を、クリック、ダブルクリック、ドラッグ、キー入力やショートカットに割り当てられます。</p></div>
+      <div class="card"><h3>視線ジャンプ</h3><p>見ている場所の近くへポインタを一気に移動。近くのリンクやボタンに吸着します。</p></div>
+      <div class="card"><h3>首振りスクロール</h3><p>首振りでマウスホイールを回し、ページをスクロールできます。</p></div>
+      <div class="card"><h3>視線ランチャー</h3><p>画面いっぱいのアイコンを見つめて、キー操作・マクロ・アプリの起動などを実行します。マス目の数も自由に変えられます。</p></div>
+      <div class="card"><h3>視線移動</h3><p>視線ジャンプの後に出る矢印を見つめると、その方向へポインタが移動します。</p></div>
+      <div class="card"><h3>視線クリップボード履歴</h3><p>コピーした文字列を見つめて貼り付け。定型文はピン留めしておけます。</p></div>
+      <div class="card"><h3>視線タスクスイッチャー</h3><p>開いているウィンドウを見つめて切り替えます。</p></div>
+      <div class="card"><h3>外部スイッチ</h3><p>キーボードとして認識される外部スイッチに、クリックなどの機能を割り当てられます。</p></div>
+      <div class="card"><h3>長押しモード</h3><p>ジェスチャーオンのままにすると、実行する機能が一定時間ごとに切り替わります。1つのジェスチャーで複数の機能を使い分けられます。</p></div>
+      <div class="card"><h3>サインイン画面でも使える</h3><p>完全版では、サインイン画面・ロック画面・管理者の確認画面（UAC）でも顔で操作できます。</p></div>
+      <div class="card"><h3>プロファイル</h3><p>使う人や場面ごとに設定をまとめて切り替えられます。</p></div>
+      <div class="card"><h3>自動復旧・自動更新</h3><p>調子が悪くなると自動で立て直し、新しいバージョンへの更新も顔の操作だけで行えます。</p></div>
+    </div>
+  </section>
+
+  <section id="screens">
+    <h2>画面</h2>
+    <div class="shots">
+      <figure class="wide">
+        <img src="../media/main-arrows.webp" alt="GazeFace の設定画面と、視線ジャンプ後に画面の周りへ表示される8方向の矢印" width="1280" height="653" loading="lazy">
+        <figcaption>設定画面。視線ジャンプの後は周りに矢印が出て、見つめた方向へポインタを移動できます。</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/launcher.webp" alt="視線ランチャー：右クリック、ダブルクリック、コピー、貼り付け、Enter などのタイルが並ぶ画面" width="1280" height="720" loading="lazy">
+        <figcaption>視線ランチャー。タイルを見つめて選びます。</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/clipboard.webp" alt="視線クリップボード履歴：コピーした文字列がタイルとして並ぶ画面" width="1280" height="720" loading="lazy">
+        <figcaption>視線クリップボード履歴。よく使う文字列を見つめて貼り付けます。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="start">
+    <h2>使い方</h2>
+    <ol class="steps">
+      <li>インストーラーを実行し、<strong>完全版</strong>（おすすめ）か<strong>通常版</strong>を選びます。</li>
+      <li>Web カメラを顔が正面から映る位置に置き、GazeFace を起動します。</li>
+      <li>初回は視線キャリブレーションが始まります。画面に出る緑の点を順番に見つめます。</li>
+      <li>「顔操作」をオンにすると、頭でポインタが動き、表情でクリックできるようになります。</li>
+      <li>「マウス」「キーボード」ページで、使う機能に表情を割り当て、反応の強さを調整します。</li>
+    </ol>
+  </section>
+
+  <section id="editions">
+    <h2>完全版と通常版（いずれも無料）</h2>
+    <div class="two">
+      <div class="card">
+        <h3>完全版（おすすめ）</h3>
+        <ul>
+          <li>サインイン画面・ロック画面・UAC の確認画面でも操作できる</li>
+          <li>タスク マネージャーなど管理者として動くウィンドウも操作できる</li>
+          <li>サインイン後にポインタが消える現象を専用ドライバーで解除</li>
+          <li>ほぼすべての操作を介助なしで行える</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>通常版</h3>
+        <ul>
+          <li>通常の権限で動作。証明書やドライバーは入れない</li>
+          <li>管理者の画面やサインイン画面では操作できず、介助が必要になる場面がある</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="requirements">
+    <h2>動作環境</h2>
+    <div class="two">
+      <div class="card">
+        <h3>最低</h3>
+        <ul>
+          <li>Windows 10 / 11（64 ビット）</li>
+          <li>CPU 4 コア（Core i5 第 8 世代 / Ryzen 5 3000 以上）</li>
+          <li>メモリ 8 GB・空き容量 1 GB</li>
+          <li>Direct3D 11 対応の内蔵 GPU</li>
+          <li>Web カメラ 720p・30 fps</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>推奨</h3>
+        <ul>
+          <li>CPU 6 コア以上</li>
+          <li>メモリ 16 GB</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="privacy">
+    <h2>プライバシー</h2>
+    <ul class="plain">
+      <li>カメラの映像はパソコンの中だけで処理し、保存も外部への送信もしません。</li>
+      <li>目・鼻・口などの位置を検出しますが、顔認証や個人の識別は行いません。</li>
+      <li>外部との通信は、更新の確認とダウンロード（GitHub）だけです。</li>
+    </ul>
+  </section>
+
+  <section id="faq">
+    <h2>よくある質問</h2>
+    <dl class="faq">
+      <dt>料金はかかりますか？</dt>
+      <dd>無料です。Apache License 2.0 のオープンソースです。</dd>
+      <dt>特別なカメラやアイトラッカーは必要ですか？</dt>
+      <dd>不要です。一般的な Web カメラ（720p、30 fps 以上）で動きます。</dd>
+      <dt>視線だけで操作できますか？</dt>
+      <dd>視線はポインタを大まかな場所へ運ぶのに使います。細かい位置合わせは頭の動きで、クリックは表情で行います。</dd>
+      <dt>マウスや視線入力装置と一緒に使えますか？</dt>
+      <dd>使えます。GazeFace はマウスポインタを占有しないので、手で動かすマウスや視線入力装置と併用できます。必要な機能だけをオンにしてください。</dd>
+      <dt>顔が検出されません。</dt>
+      <dd>顔が正面から映るようにカメラを置き、真っ暗な部屋や逆光を避けてください。他のアプリがカメラを使っていると使えません。</dd>
+      <dt>医療機器ですか？</dt>
+      <dd>いいえ。医療用途を意図したものではありません。</dd>
+    </dl>
+  </section>
+
+  <footer>
+    <p>GazeFace — <a href="https://github.com/dNv72DgH/GazeFace">GitHub</a> ・ <a href="https://github.com/dNv72DgH/GazeFace/releases">リリース一覧</a> ・ <a href="https://github.com/dNv72DgH/GazeFace/blob/main/LICENSE">Apache License 2.0</a></p>
+  </footer>
+</div>
+</body>
+</html>

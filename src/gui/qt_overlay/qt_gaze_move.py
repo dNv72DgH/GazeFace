@@ -225,6 +225,13 @@ class QtGazeMoveSession:
 
     # --- teardown ---
 
+    def arrows_showing(self) -> bool:
+        """The arrows are up (the direction is being chosen), before the
+        move starts."""
+        return (not self._cancelled and not self._ended
+                and self._display_end > 0
+                and time.monotonic() < self._display_end)
+
     def cancel(self):
         self._cancelled = True
         self.mc._gaze_move_active = False

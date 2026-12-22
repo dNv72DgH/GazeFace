@@ -83,6 +83,11 @@ class ActionOptionsPopup:
 
         # (No in-body title — the panel header already carries it.)
 
+        if action_id in ("left", "middle", "right"):
+            from src.gui.popups.clicklock_note import (
+                CLICK_NOTE, build_clicklock_note)
+            build_clicklock_note(self.top, CLICK_NOTE)
+
         # Two columns so controls fit with less scrolling. Builders start
         # in the left column and switch to self._col_right at their midpoint.
         cols = customtkinter.CTkFrame(self.top, fg_color="transparent")
@@ -99,7 +104,10 @@ class ActionOptionsPopup:
         has_switch = build_switch_key_row(
             self._col_left, self.master, action_id) is not None
 
-        if action_id == "pointer_jump":
+        if action_id in ("left", "middle", "right"):
+            self._build_longpress_row(action_id)
+            self._build_click_lock_row(action_id)
+        elif action_id == "pointer_jump":
             self._build_pointer_jump_section()
         elif action_id == "gaze_move":
             self._build_gaze_move_section()
@@ -132,6 +140,136 @@ class ActionOptionsPopup:
             ExtGridOptionsPopup(
                 self.master, "task_switcher", t("Gaze task switcher"),
                 ["confirm", "back", "forward", "close", "exit"]).open()
+
+    # ---------------------------------------------------------------- #
+    # Clicks: long-press mode (src/longpress.py)
+    # ---------------------------------------------------------------- #
+
+    def _build_longpress_row(self, button):
+        from src import longpress
+        row = customtkinter.CTkFrame(self._col_left, fg_color="transparent")
+        row.pack(padx=20, pady=(16, 4), anchor="w")
+        self.lp_var = tk.BooleanVar(value=longpress.settings(button)["on"])
+        customtkinter.CTkCheckBox(
+            row, text=t("Long-press mode"), variable=self.lp_var,
+            onvalue=True, offvalue=False,
+            command=lambda: self._on_longpress_toggle(button)).pack(
+                side="left")
+        HelpIcon(row, "Long-press mode").pack(side="left", padx=(8, 0))
+        customtkinter.CTkButton(
+            row, text=t("Settings"), width=90,
+            command=lambda: self._open_longpress(button)).pack(
+                side="left", padx=(12, 0))
+
+    def _on_longpress_toggle(self, button):
+        from src import longpress
+        longpress.save(button, on=bool(self.lp_var.get()))
+        self._click_lock_state()
+
+    def _build_click_lock_row(self, button):
+        """How long the click is kept up before the button is held down
+        (Keybinder click_lock_ms). Long-press mode replaces it, so it is
+        greyed out while that is on."""
+        from src.controllers import keybinder as kb
+        from src.gui.help_icon import section_with_help
+        lo, hi = kb.CLICK_LOCK_MIN_MS, kb.CLICK_LOCK_MAX_MS
+        section_with_help(self._col_left, t("Click lock (ms)"),
+                          "Click lock (ms)")
+        row = customtkinter.CTkFrame(self._col_left, fg_color="transparent")
+        row.pack(padx=20, pady=(4, 8), anchor="w")
+        cur = kb.click_lock_ms(button)
+        var = tk.StringVar(value=str(cur))
+        slider = customtkinter.CTkSlider(
+            row, from_=0, to=hi, width=240, number_of_steps=hi // 100,
+            command=lambda v: var.set(str(max(lo, int(round(v))))))
+        slider.set(cur)
+        slider.pack(side="left", padx=(0, 10))
+        entry = customtkinter.CTkEntry(row, textvariable=var, width=80)
+        entry.pack(side="left")
+
+        def save(_e=None):
+            if entry.cget("state") == "disabled":
+                return
+            try:
+                v = int(var.get().strip())
+            except ValueError:
+                v = None
+            if v is None or not lo <= v <= hi:
+                entry.configure(fg_color="#ee9e9d")
+                return
+            entry.configure(fg_color="white")
+            slider.set(v)
+            if v == kb.click_lock_ms(button):
+                return
+            m = dict(ConfigManager().config.get(kb.CLICK_LOCK_KEY) or {})
+            m[button] = v
+            ConfigManager().set_temp_config(kb.CLICK_LOCK_KEY, m)
+            ConfigManager().apply_config()
+        slider.bind("<ButtonRelease-1>", save)
+        entry.bind("<Return>", save)
+        # Every valid typed value counts at once, as on the Cursor page:
+        # the panel can close without the entry losing the focus.
+        entry.bind("<KeyRelease>", save)
+        entry.bind("<FocusOut>", save)
+        self._click_lock_widgets = (slider, entry)
+        self._click_lock_state()
+
+    def _click_lock_state(self):
+        state = "disabled" if self.lp_var.get() else "normal"
+        for w in self._click_lock_widgets:
+            w.configure(state=state)
+        self._click_lock_widgets[1].configure(
+            text_color="#A8A29A" if state == "disabled" else "#201D1A")
+
+    def _open_longpress(self, button):
+        from src.gui.popups.longpress_popup import LongPressPanel
+        LongPressPanel(self.master, button).open()
+
+    # ---------------------------------------------------------------- #
+    # Gaze move: functions that start directly during a move
+    # ---------------------------------------------------------------- #
+
+    def _build_gm_direct_section(self):
+        """The functions bound now (but Gaze move itself), each with a
+        tick: on = pressed during a gaze move, it ends the move and runs;
+        off = it only ends the move (Keybinder GM_DIRECT_OFF_KEY). All on
+        by default but Gaze Jump."""
+        import src.shape_list as shape_list
+        from src.controllers.keybinder import gm_direct_off
+        from src.gui.help_icon import section_with_help
+        cm = ConfigManager()
+        names = {v[1]: label
+                 for label, v in shape_list.available_actions.items()}
+        items = {}
+        for v in list(cm.mouse_bindings.values()) + list(
+                cm.keyboard_bindings.values()):
+            try:
+                dev, act = v[0], v[1]
+            except Exception:
+                continue
+            if dev == "mouse" and act in ("gaze_move", "None", None):
+                continue
+            key = "%s_%s" % (dev, act)
+            items[key] = (t(names.get(act, act)) if dev == "mouse"
+                          else "%s: %s" % (t("Key"), act))
+        section_with_help(self._col, t("Functions that start directly"),
+                          "Functions that start directly",
+                          pady=(16, 6))
+        self._gm_direct_vars = []
+        for key, label in items.items():
+            var = tk.BooleanVar(value=not gm_direct_off(key, cm.config))
+            self._gm_direct_vars.append(var)
+            customtkinter.CTkCheckBox(
+                self._col, text=label, variable=var, onvalue=True,
+                offvalue=False,
+                command=lambda k=key, v=var: self._gm_direct_save(
+                    k, bool(v.get()))).pack(padx=40, pady=3, anchor="w")
+
+    def _gm_direct_save(self, key, on):
+        from src.controllers.keybinder import GM_DIRECT_OFF_KEY
+        m = dict(ConfigManager().config.get(GM_DIRECT_OFF_KEY, {}) or {})
+        m[key] = not on         # explicit: Gaze Jump's default is off
+        self._gm_save(GM_DIRECT_OFF_KEY, m)
 
     def _open_gaze_move_colors(self):
         from src.gui.popups.ext_grid_options_popup import GazeMoveColorPopup
@@ -236,6 +374,18 @@ class ActionOptionsPopup:
         customtkinter.CTkLabel(selrow, textvariable=self.gm_blink_var,
                                width=50).pack(side="left")
 
+        # --- Gestures off while the arrows show (on by default) ---
+        from src.controllers.keybinder import GM_ARROWS_BLOCK_KEY
+        self.gm_arrows_var = tk.BooleanVar(value=bool(
+            ConfigManager().config.get(GM_ARROWS_BLOCK_KEY, True)))
+        customtkinter.CTkCheckBox(
+            master=self._col,
+            text=t("Disable gestures while the arrows show"),
+            variable=self.gm_arrows_var, onvalue=True, offvalue=False,
+            command=lambda: self._gm_save(
+                GM_ARROWS_BLOCK_KEY, bool(self.gm_arrows_var.get()))).pack(
+                    padx=20, pady=(16, 4), anchor="w")
+
         # --- Colour settings (arrows / centre ring / pointer ring) ---
         customtkinter.CTkButton(
             master=self._col, text=t("Color settings"), width=180,
@@ -249,6 +399,7 @@ class ActionOptionsPopup:
         # discarded. Removed rather than fixed - the arrows are meant to
         # sit on the desktop, not on a dimmed one.
         self._col = self._col_right
+        self._build_gm_direct_section()
 
     def _gm_save(self, key, value):
         ConfigManager().set_temp_config(key, value)

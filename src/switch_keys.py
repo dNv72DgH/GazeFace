@@ -179,6 +179,10 @@ _user32.CallNextHookEx.argtypes = (wintypes.HHOOK, ctypes.c_int,
                                    wintypes.WPARAM, wintypes.LPARAM)
 _user32.CallNextHookEx.restype = LRESULT
 _user32.UnhookWindowsHookEx.argtypes = (wintypes.HHOOK,)
+_user32.SetTimer.argtypes = (wintypes.HWND, ctypes.c_size_t, wintypes.UINT,
+                             ctypes.c_void_p)
+_user32.SetTimer.restype = ctypes.c_size_t
+_user32.KillTimer.argtypes = (wintypes.HWND, ctypes.c_size_t)
 _user32.GetAsyncKeyState.argtypes = (ctypes.c_int,)
 _user32.GetAsyncKeyState.restype = ctypes.c_short
 _user32.PostThreadMessageW.argtypes = (wintypes.DWORD, wintypes.UINT,
@@ -206,6 +210,10 @@ def pause(on):
 
 
 PAUSE_MAX_S = 120.0
+
+
+def is_paused() -> bool:
+    return time.monotonic() < _paused_until
 
 
 def _mods_now():
@@ -362,13 +370,23 @@ def start():
                      daemon=True).start()
 
 
+_kb = None              # the Keybinder, once a switch has been used
+
+
 def drain():
-    """Run the queued switch presses (tk main thread)."""
+    """Run the queued switch presses, and step the long presses of held
+    switches (tk main thread, every pipeline tick)."""
+    global _kb
+    if _kb is not None:
+        try:
+            _kb.switch_tick()
+        except Exception as e:
+            logger.error("switch long press failed: %s", e)
     if _events.empty():
         return
     try:
         from src.controllers import Keybinder
-        kb = Keybinder()
+        kb = _kb = Keybinder()
     except Exception as e:
         logger.error("switch keys: no keybinder: %s", e)
         return

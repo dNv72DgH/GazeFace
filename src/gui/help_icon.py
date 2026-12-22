@@ -81,6 +81,16 @@ HELP_TEXTS = {
         "Leaves this gesture out of the automatic direction correction "
         "(Advanced settings). Its value is used as the camera reads it, "
         "whichever way you face."),
+    "Disable while the pointer moves": (
+        "Disable while the pointer moves",
+        "Makes no new input from this gesture while head tracking moves "
+        "the pointer. The higher the sensitivity, the slower a move that "
+        "already counts."),
+    "Functions that start directly": (
+        "Functions that start directly",
+        "Choose which of the functions assigned now start directly when "
+        "used during a gaze move. A function left unticked only ends the "
+        "gaze move."),
     "Disable automatic threshold correction": (
         "Disable automatic threshold correction",
         "Leaves this gesture out of the automatic threshold correction "
@@ -107,10 +117,21 @@ HELP_TEXTS = {
         "Smooth pointer",
         "Larger values make the pointer move more smoothly, at the cost "
         "of more delay."),
-    "Hold trigger delay(ms)": (
-        "Hold trigger delay(ms)",
+    "Click lock (ms)": (
+        "Click lock (ms)",
         "After the first click, keeping the gesture up for this long "
         "turns it into a held press (drag)."),
+    "Long-press mode": (
+        "Long-press mode",
+        "While the gesture is kept on, the function to run changes at a "
+        "set interval. One gesture can be used for several functions."),
+    "First click": (
+        "First click",
+        "When turned on: one click is sent the moment the gesture turns on, "
+        "then the functions start changing. You can use long-press mode "
+        "with clicks that feel the same as usual.\n"
+        "When turned off: the click is sent when the gesture turns off. You "
+        "can use long-press mode without extra clicks."),
     # ---- Advanced ----
     "Automatic direction correction": (
         "Automatic direction correction",
@@ -201,7 +222,10 @@ HELP_TEXTS = {
         "height, or a number of pixels)\n"
         "wheelmode vh / hv: start the wheel rotation mode (head tracking "
         "turns the wheel: vh = nodding scrolls up and down, hv = "
-        "turning the head does)"),
+        "turning the head does)\n"
+        "open C:\\folder\\file.xlsx: open a file (or a folder or web "
+        "address) with its usual app; after a path in \" \", "
+        "command-line options can follow, e.g. open \"C:\\app.exe\" /n"),
     # ---- per-tool gesture maps ----
     "Launcher gestures": (
         "Launcher gestures",

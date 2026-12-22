@@ -278,6 +278,10 @@ def _macro_text(item):
             lines.append("text " + str(s["text"]))
         elif "mouse" in s:
             lines.append("mouse " + str(s["mouse"]))
+        elif "open" in s:
+            a = str(s.get("args", "") or "").strip()
+            lines.append(('open "%s" %s' % (s["open"], a)) if a
+                         else ("open " + str(s["open"])))
         elif "wheelmode" in s:
             lines.append("wheelmode " + str(s["wheelmode"]))
         elif "wheel" in s:
@@ -316,6 +320,27 @@ def _parse_macro(text):
             steps.append({"text": line[5:]})
         elif low.startswith("mouse "):
             steps.append({"mouse": line[6:].strip().lower()})
+        elif low.startswith("open "):
+            # "open C:\path\file.xlsx": open with its usual app
+            # (2026-12-19 "マクロからファイル開けるようにして"). Unquoted,
+            # the rest of the line is the path, spaces and all. A quoted
+            # path may be followed by command-line options (2026-12-19
+            # "コマンドラインオプション書ける?"):
+            #   open "C:\Program Files\App\app.exe" /n "C:\a b.txt"
+            rest = line[5:].strip()
+            p, a = rest, ""
+            if rest.startswith('"'):
+                end = rest.find('"', 1)
+                if end > 0:
+                    p, a = rest[1:end], rest[end + 1:].strip()
+                else:
+                    p = rest[1:]
+            p = p.strip()
+            if p:
+                step = {"open": p}
+                if a:
+                    step["args"] = a
+                steps.append(step)
         elif low.startswith("wheelmode"):
             # "wheelmode vh" / "wheelmode hv" - head tracking turns the
             # wheel (src/wheel_mode.py) until a gesture ends it.
@@ -924,6 +949,11 @@ class ItemRegisterPopup:
         body = host.push(f"{t('Register item')} {t('Cell')} {r},{c}")
         self._win = body          # nested dialogs ignore this (use host)
 
+        # ClickLock note (macro / action drags), as in the long-press
+        # function picker (2026-12-21).
+        from src.gui.popups.clicklock_note import build_clicklock_note
+        build_clicklock_note(body)
+
         # --- common / app-specific ---
         self.app_specific_var = tk.BooleanVar(value=False)
         customtkinter.CTkCheckBox(
@@ -1112,6 +1142,7 @@ class ItemRegisterPopup:
                                (t("Mouse"), self._ins_mouse),
                                (t("Phone"), self._ins_phone),
                                (t("Text"), self._ins_text),
+                               (t("File"), self._ins_file),
                                (t("Wait"), self._ins_wait)):
                 customtkinter.CTkButton(bar, text=label, width=130,
                                         command=cmd).pack(pady=3, anchor="n")
@@ -1205,6 +1236,13 @@ class ItemRegisterPopup:
     def _ins_text(self):
         SmallInputDialog(self._win).open(
             t("Text to type"), lambda s: self._macro_insert("text " + s))
+
+    def _ins_file(self):
+        from tkinter import filedialog
+        p = filedialog.askopenfilename(parent=self._dialog_parent())
+        if p:
+            # Quoted, so options can be added after it.
+            self._macro_insert('open "%s"' % os.path.normpath(p))
 
     def _ins_wait(self):
         SmallInputDialog(self._win).open(

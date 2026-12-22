@@ -61,6 +61,73 @@ CONTROL_ACTIONS = ("pause", "pointer_jump", "gaze_move", "gaze_launcher",
 # Mouse actions that start the wheel rotation mode (src/wheel_mode.py).
 WHEEL_ACTIONS = {"wheel_vh": "vh", "wheel_hv": "hv"}
 
+# Disable while the pointer moves (gesture options; 2026-12-20 "ポインタ
+# 移動中は無効 追加 デフォルトオフ、感度調整可"): a gesture with it on
+# makes no new input while head tracking moves the pointer faster than the
+# speed its sensitivity gives (1..100, higher = a slower move already
+# counts). Measured over MOVE_OFF_WINDOW_S (MouseController.pointer_speed).
+MOVE_OFF_SENS_DEFAULT = 50
+MOVE_OFF_WINDOW_S = 0.2
+
+
+def move_off_speed(sens) -> float:
+    """Pointer speed (px/s) from which a gesture with "Disable while the
+    pointer moves" at sensitivity `sens` is off: 1500 at 1, about 400 at
+    50, 30 at 100."""
+    try:
+        s = max(1, min(100, int(sens)))
+    except (TypeError, ValueError):
+        s = MOVE_OFF_SENS_DEFAULT
+    return 30.0 + 1470.0 * ((100 - s) / 99.0) ** 2
+
+
+# Long press of an external switch: how long to wait, after it is let go,
+# for its modifier keys to come up before running the function.
+LP_MODS_WAIT_S = 0.5
+
+# Click lock ("クリックロック", was "ホールド判定遅延" on the Cursor page):
+# how long a click gesture is kept up before the button is held down. One
+# value per button since 2026-12-21; a button without its own uses the old
+# shared one, so an update changes nothing.
+CLICK_LOCK_KEY = "click_lock_ms"        # {button: ms}
+CLICK_LOCK_MIN_MS = 1
+CLICK_LOCK_MAX_MS = 10000
+
+
+def click_lock_ms(button, cfg=None) -> int:
+    if cfg is None:
+        cfg = ConfigManager().config
+    cfg = cfg or {}
+    v = (cfg.get(CLICK_LOCK_KEY) or {}).get(button)
+    if v is None:
+        v = cfg.get("hold_trigger_ms", 500)
+    try:
+        v = int(v)
+    except (TypeError, ValueError):
+        v = 500
+    return max(CLICK_LOCK_MIN_MS, min(CLICK_LOCK_MAX_MS, v))
+
+
+# Gaze move > Action options: functions that, pressed while a gaze move
+# runs, end it AND run (2026-12-20 "直接起動可能機能の選択"). Profile
+# setting {"mouse_<action>" | "keyboard_<key>": True = only ends it}.
+# Every function is on by default but Gaze Jump, which only ends the move
+# as it always did ("視線ジャンプは今までをデフォルトに").
+GM_DIRECT_OFF_KEY = "gaze_move_direct_off"
+# Gaze move > Action options > "Disable gestures while the arrows show"
+# (2026-12-21, on by default): while the direction is being chosen no
+# gesture does anything; one made then has to be let go first.
+GM_ARROWS_BLOCK_KEY = "gaze_move_arrows_block"
+GM_DIRECT_OFF_DEFAULT = ("mouse_pointer_jump",)
+
+
+def gm_direct_off(state_name, cfg) -> bool:
+    """True: pressed during a gaze move, `state_name` only ends it."""
+    v = ((cfg or {}).get(GM_DIRECT_OFF_KEY, {}) or {}).get(state_name)
+    if v is None:
+        return state_name in GM_DIRECT_OFF_DEFAULT
+    return bool(v)
+
 # Chattering prevention interval (ms) for a gesture with none set in
 # gesture_chattering_ms. Keep in step with gesture_options_popup.
 CHATTERING_DEFAULT_MS = 1000
@@ -250,6 +317,12 @@ class Keybinder(metaclass=Singleton):
         # Disable on strong reaction: gesture -> time.time() it is off
         # until.
         self._strong_off_until = {}
+        # Long-press mode of the clicks (src/longpress.py): state_name ->
+        # {"t0": press time, "idx": function shown, "shown": bool}.
+        # "switch_left" etc. are the external switches' own presses.
+        self._lp = {}
+        self._switch_lp = set()     # switches held in long-press mode
+        self._lp_pending = None     # (deadline, function) after letting go
 
     def start(self):
         if not self.is_started:
@@ -419,6 +492,10 @@ class Keybinder(metaclass=Singleton):
                     self.key_states[state_name] = False
         self.holding = False
         self.start_hold_ts = math.inf
+        self._lp_pending = None
+        if getattr(self, "_lp", None):
+            self._lp.clear()
+            self._lp_label(None)
 
     def get_monitors(self) -> list[dict]:
         out_list = []
@@ -798,7 +875,8 @@ class Keybinder(metaclass=Singleton):
         if pressed:
             if mc.is_gaze_move_active():
                 mc.cancel_gaze_move()
-                if action in ("gaze_move", "pointer_jump"):
+                if action == "gaze_move" or not self._gm_direct(
+                        "mouse_" + action):
                     spent.add(action)
                     return
             if mc.wheel_mode() is not None:
@@ -810,13 +888,28 @@ class Keybinder(metaclass=Singleton):
 
         if action in ("left", "right", "middle"):
             state_name = "mouse_" + action
+            from src import longpress
             if pressed:
+                self._lp_run_pending(force=True)
                 # Same rule as a gesture's click: a press while a macro
                 # drag is held drops the drag instead.
                 if mouse_input.is_dragging():
                     mouse_input.drag_release("switch %s" % action)
                     spent.add(action)
                     return
+            # Long-press mode: as with a gesture (2026-12-21), instead of
+            # the button following the switch. A press that began in this
+            # mode also ends in it, whatever the setting says by then.
+            lp = longpress.settings(action)
+            if (lp["on"] if pressed else action in self._switch_lp):
+                if pressed:
+                    self._switch_lp.add(action)
+                else:
+                    self._switch_lp.discard(action)
+                self._longpress_action(1.0 if pressed else 0.0, action, 0.5,
+                                       lp, source="switch")
+                return
+            if pressed:
                 mouse_input.button_down(action)
                 self._press_ts[state_name] = time.time()
             else:
@@ -827,7 +920,16 @@ class Keybinder(metaclass=Singleton):
         if not pressed:
             return
         self._record_input()
-        if action == "double":
+        self._fire_action(action)
+
+    def _fire_action(self, action) -> None:
+        """Run a mouse-page function at once, as a switch press or a long
+        press does (a click is a plain click here; a switch's own click
+        follows the switch down / up in switch_action)."""
+        mc = MouseController()
+        if action in ("left", "right", "middle"):
+            mouse_input.click(action)
+        elif action == "double":
             self._send_double_click()
         elif action == "pause":
             mc.toggle_active()
@@ -893,6 +995,17 @@ class Keybinder(metaclass=Singleton):
             self.key_states[state_name] = False
             return
 
+        # Long-press mode (src/longpress.py; left / middle / right).
+        if action in ("left", "middle", "right"):
+            from src import longpress
+            lp = longpress.settings(action)
+            if lp["on"]:
+                self._longpress_action(val, action, thres, lp)
+                return
+            if state_name in self._lp:      # switched off mid-press
+                self._lp.pop(state_name, None)
+                self._lp_label(None)
+
         # Double-click is a momentary trigger, not a press-and-hold
         # event — short-circuit before the hold/single state machine.
         if action == "double":
@@ -951,7 +1064,7 @@ class Keybinder(metaclass=Singleton):
                 if (not self._holding_state.get(state_name)) and (
                     ((time.time() - self._hold_latch.get(
                         state_name, math.inf)) * 1000) >=
-                        ConfigManager().config["hold_trigger_ms"]):
+                        click_lock_ms(action)):
 
                     # The hold-trigger transition is also a click-like
                     # event for chattering purposes.
@@ -988,6 +1101,201 @@ class Keybinder(metaclass=Singleton):
                                 "(val %.3f < thres %.3f)",
                                 action, held_s, val, thres)
                 self._hold_latch.pop(state_name, None)
+
+    def switch_tick(self) -> None:
+        """Every pipeline tick (src/switch_keys.py drain, with or without
+        a face): step the long presses of the external switches."""
+        self._lp_run_pending()
+        if not self._switch_lp:
+            return
+        from src import longpress, switch_keys
+        for action in list(self._switch_lp):
+            name = "switch_" + action
+            if name not in self._lp:
+                continue
+            if switch_keys.is_paused():
+                # The key scan dialog takes the keys now, so the release
+                # may never arrive: drop the press, run nothing.
+                self._lp.pop(name, None)
+                self._lp_label(None)
+                continue
+            self._longpress_action(1.0, action, 0.5,
+                                   longpress.settings(action),
+                                   source="switch")
+
+    def device_button(self, action, pressed) -> None:
+        """A real mouse button taken over by src/device_clicks.py went
+        down (True) / up (False), or its release was lost (None). Like a
+        switch's click in long-press mode; it is always in that mode."""
+        held = self.__dict__.setdefault("_device_lp", set())
+        name = "device_" + action
+        if pressed:
+            mc = MouseController()
+            if mc.is_gaze_move_active():
+                mc.cancel_gaze_move()
+                if not self._gm_direct("mouse_" + action):
+                    return
+            if mc.wheel_mode() is not None:
+                mc.end_wheel_mode("mouse %s" % action)
+            if mouse_input.is_dragging():
+                mouse_input.drag_release("mouse %s" % action)
+                return
+            held.add(action)
+        elif action not in held:
+            return
+        else:
+            held.discard(action)
+        if pressed is None:
+            self.key_states[name] = False
+            if self._lp.pop(name, None) is not None:
+                self._lp_label(None)
+            return
+        from src import longpress
+        self._longpress_action(1.0 if pressed else 0.0, action, 0.5,
+                               longpress.settings(action), source="device")
+
+    def device_tick(self) -> None:
+        """Every pipeline tick: step the held real buttons."""
+        held = self.__dict__.get("_device_lp")
+        if not held:
+            return
+        from src import longpress
+        for action in list(held):
+            if "device_" + action in self._lp:
+                self._longpress_action(1.0, action, 0.5,
+                                       longpress.settings(action),
+                                       source="device")
+
+    def _lp_run_pending(self, force=False) -> None:
+        """Run what a let-go switch chose, once its modifier keys (Win +
+        Shift by default) are up too, so they do not mix into the click
+        or the macro's keys; LP_MODS_WAIT_S at the longest."""
+        p = self._lp_pending
+        if p is None:
+            return
+        if not force and time.time() < p[0]:
+            from src import switch_keys
+            if switch_keys._mods_now():
+                return
+        self._lp_pending = None
+        p[1]()
+
+    def _longpress_action(self, val, action, thres, lp,
+                          source="mouse") -> None:
+        """A click gesture ("mouse"), external switch ("switch") or real
+        mouse button ("device") in long-press mode (src/longpress.py). While it is held the function to run steps
+        through the list every interval, named beside the pointer;
+        letting go runs it."""
+        state_name = source + "_" + action
+        funcs = lp["funcs"]
+        if val > thres:
+            if not self.key_states.get(state_name):
+                # Chattering prevention is for faces, not for buttons.
+                if source == "mouse" and self._is_chattering():
+                    return
+                if lp["first"] == "press":
+                    mouse_input.click(action)
+                    self._record_input()
+                    logger.info("mouse %s: click on press (long-press "
+                                "mode)", action)
+                self.key_states[state_name] = True
+                self._lp[state_name] = {"t0": time.time(), "idx": 0,
+                                        "shown": False}
+                return
+            st = self._lp.get(state_name)
+            if st is None or not funcs:
+                return
+            el = (time.time() - st["t0"]) * 1000.0
+            if el < lp["interval_ms"]:
+                return
+            idx = int(el // lp["interval_ms"]) % (1 + len(funcs))
+            if idx != st["idx"] or not st["shown"]:
+                from src import longpress
+                st["idx"], st["shown"] = idx, True
+                self._lp_label(longpress.click_name(action) if idx == 0
+                               else longpress.func_name(funcs[idx - 1]))
+        elif self.key_states.get(state_name):
+            self.key_states[state_name] = False
+            st = self._lp.pop(state_name, None)
+            if st is None:
+                return
+            if st["shown"]:
+                self._lp_label(None)
+            idx = st["idx"]
+
+            def finish():
+                if idx == 0:
+                    if lp["first"] == "release":
+                        mouse_input.click(action)
+                        self._record_input()
+                        logger.info("mouse %s: click on release "
+                                    "(long-press mode)", action)
+                elif idx - 1 < len(funcs):
+                    self._lp_run(funcs[idx - 1])
+            if source == "switch":
+                self._lp_pending = (time.time() + LP_MODS_WAIT_S, finish)
+            else:
+                finish()
+
+    def _lp_run(self, spec) -> None:
+        """Run a long-press function (src/longpress.py spec)."""
+        from src import longpress
+        logger.info("long press: run %s", longpress.func_name(spec))
+        self._record_input()
+        try:
+            kind = spec.get("type")
+            if kind == "drag":
+                mouse_input.drag_start(str(spec.get("button") or "left"))
+            elif kind == "macro":
+                steps = list(spec.get("steps") or [])
+
+                def run():
+                    try:
+                        from src.extensions.launcher import Launcher
+                        Launcher.instance()._send_macro({"steps": steps})
+                    except Exception as e:
+                        logger.error("long-press macro failed: %s", e)
+                threading.Thread(target=run, name="LongPressMacro",
+                                 daemon=True).start()
+            elif kind == "action":
+                self._fire_action(str(spec.get("action") or ""))
+        except Exception as e:
+            logger.error("long-press function failed: %s", e)
+
+    @staticmethod
+    def _lp_label(text) -> None:
+        """Show `text` beside the pointer (None = hide). Any thread."""
+        root = getattr(MouseController(), "_tk_root", None)
+        if root is None:
+            return
+        try:
+            from src.gui import pointer_label
+            if text is None:
+                root.after(0, pointer_label.hide)
+            else:
+                root.after(0, lambda: pointer_label.show(root, text))
+        except Exception as e:
+            logger.error("pointer label failed: %s", e)
+
+    @staticmethod
+    def _gm_direct(state_name, cfg=None) -> bool:
+        """Does `state_name` ("mouse_left", "keyboard_a") run its own
+        function when pressed during a gaze move (else it only ends the
+        move)? See GM_DIRECT_OFF_KEY."""
+        if cfg is None:
+            cfg = ConfigManager().config
+        return not gm_direct_off(state_name, cfg)
+
+    def _update_move_off(self, g_info, cfg) -> set:
+        """Disable while the pointer moves: the gestures that are off this
+        frame (see move_off_speed)."""
+        enabled = cfg.get("gesture_move_off_enabled", {}) or {}
+        if not any(enabled.get(n) for n in g_info):
+            return set()
+        sens = cfg.get("gesture_move_off_sens", {}) or {}
+        speed = MouseController().pointer_speed(MOVE_OFF_WINDOW_S)
+        return {n for n in g_info if enabled.get(n) and speed >= move_off_speed(
+            sens.get(n, MOVE_OFF_SENS_DEFAULT))}
 
     @staticmethod
     def _combo_keys(keysym):
@@ -1495,6 +1803,8 @@ class Keybinder(metaclass=Singleton):
 
         # --- Disable on strong reaction: that gesture off for a while. ---
         strong_off = self._update_strong_off(g_info, cfg)
+        # --- Disable while the pointer moves: no new presses meanwhile. ---
+        move_off = self._update_move_off(g_info, cfg)
 
         # Update prev-values for next frame now that the pre-pass is done.
         for shape_name, info in g_info.items():
@@ -1519,6 +1829,8 @@ class Keybinder(metaclass=Singleton):
             # Same rule as the dispatch below: a gesture already pressed
             # is not suppressed by the block (else its meter flickers).
             suppressed = shape_name in strong_off or (
+                shape_name in move_off and
+                not self.key_states.get(v[0] + "_" + v[1])) or (
                 block_priority is not None and
                 not self.key_states.get(v[0] + "_" + v[1]) and
                 float(priority_map.get(shape_name, 0)) < block_priority)
@@ -1629,6 +1941,9 @@ class Keybinder(metaclass=Singleton):
         # Gaze move: if a directional move is running, ANY gesture fire
         # ends it (and then runs that gesture's own action below).
         gm_active = MouseController().is_gaze_move_active()
+        gm_arrows = gm_active and bool(cfg.get(
+            GM_ARROWS_BLOCK_KEY, True)) and \
+            MouseController().gaze_move_arrows_showing()
         # The wheel rotation mode ends the same way.
         wm_active = MouseController().wheel_mode() is not None
 
@@ -1667,6 +1982,19 @@ class Keybinder(metaclass=Singleton):
                 my_priority = float(priority_map.get(shape_name, 0))
                 if my_priority < block_priority:
                     val = 0.0
+            # Disable while the pointer moves: same rule, a gesture
+            # already pressed (a drag) is not cut.
+            if (shape_name in move_off
+                    and not self.key_states.get(device + "_" + action)):
+                val = 0.0
+            # Gaze move arrows up: a gesture made now is swallowed (it
+            # neither ends the move nor runs) and must be let go first.
+            if gm_arrows and val > thres and not self.key_states.get(
+                    device + "_" + action):
+                self.key_states[device + "_" + action] = True
+                if device == "keyboard" or action not in CONTROL_ACTIONS:
+                    self._drag_consumed.add(device + "_" + action)
+                continue
 
             # Hold-time guard. If the gesture requires sustained-above-
             # threshold for `gesture_hold_ms[shape_name]` ms (e.g. eye
@@ -1700,8 +2028,15 @@ class Keybinder(metaclass=Singleton):
                     self.key_states.get(gm_state) is False):
                 MouseController().cancel_gaze_move()
                 gm_active = False
-                if action in ("gaze_move", "pointer_jump"):
+                # Gaze move only ends it; so does a function switched
+                # off in its options (GM_DIRECT_OFF_KEY), whose falling
+                # edge then releases nothing.
+                if action == "gaze_move" or not self._gm_direct(
+                        gm_state, cfg):
                     self.key_states[gm_state] = True
+                    if device == "keyboard" or (
+                            action not in CONTROL_ACTIONS):
+                        self._drag_consumed.add(gm_state)
                     continue
 
             # Wheel rotation mode: any gesture's rising edge ends it. A

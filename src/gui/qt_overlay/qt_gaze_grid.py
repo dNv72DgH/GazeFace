@@ -100,8 +100,12 @@ class OverlayClient:
         self._writer = None
         self._shutdown = False
         # What is on screen right now, so a replacement overlay can put it
-        # back: the last "open" and the "cells" sent after it. Cleared by
-        # "close". (The per-tick highlight is re-sent by the grid anyway.)
+        # back: the last "open" (or a gaze move's "ring_start") and the
+        # "cells" sent after it. Cleared by "close" and by "ring_stop",
+        # which is how a gaze move ends: without it every replacement
+        # overlay put back the arrows of a move long over, and they stayed
+        # until the next gaze move (2026-12-21, seen after the screen had
+        # been off). (The per-tick highlight is re-sent by the grid.)
         self._replay_open = None
         self._replay_cells = None
         # Set while a write to the overlay's stdin is in progress; the
@@ -194,7 +198,7 @@ class OverlayClient:
             self._write({"cmd": "quit"})
         if replay:
             logger.info("overlay: restored the open %s on the new process",
-                        self._replay_open.get("mode"))
+                        replay[0].get("mode", "ring"))
         return True
 
     def _write(self, msg):
@@ -323,11 +327,11 @@ class OverlayClient:
                 self._q.put_nowait(msg)
                 # Recorded only once queued, so a dropped command is not
                 # replayed as if the overlay had it.
-                if cmd == "open":
+                if cmd in ("open", "ring_start"):
                     self._replay_open, self._replay_cells = msg, None
                 elif cmd == "cells" and self._replay_open is not None:
                     self._replay_cells = msg
-                elif cmd in ("close", "quit"):
+                elif cmd in ("close", "ring_stop", "quit"):
                     self._replay_open = self._replay_cells = None
             return True
         except queue.Full:

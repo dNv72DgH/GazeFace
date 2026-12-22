@@ -43,7 +43,7 @@ JA = {
     "Move right": "右方向",
     "Move left": "左方向",
     "Smooth pointer": "ポインタ スムージング",
-    "Hold trigger delay(ms)": "ホールド判定遅延 (ms)",
+    "Click lock (ms)": "クリックロック (ms)",
     "Controls the smoothness of the\nmouse cursor. Enables the user\nto reduce jitteriness":
         "マウスカーソルの滑らかさを調整します。\n細かなブレを抑えられます。",
     "Reduces the flickering of the action\ntrigger":
@@ -86,6 +86,42 @@ JA = {
     "Wait (ms)": "待機 (ms)",
     "Key": "キー",
     "Text": "テキスト",
+    "File": "ファイル",
+    "Disable while the pointer moves": "ポインタ移動中は無効",
+    "Makes no new input from this gesture while head tracking moves the "
+    "pointer. The higher the sensitivity, the slower a move that already "
+    "counts.":
+        "ヘッドトラッキングでポインタが動いている間、この表情の入力を"
+        "受け付けません。検出感度が高いほど、ゆっくりした動きでも無効に"
+        "なります。",
+    "Functions that start directly": "直接起動可能機能",
+    "Disable gestures while the arrows show": "矢印表示中はジェスチャーを無効",
+    "Choose which of the functions assigned now start directly when "
+    "used during a gaze move. A function left unticked only ends the "
+    "gaze move.":
+        "割り当て中の機能から、視線移動中に直接起動できる機能を選択します。"
+        "チェックを外した機能は、視線移動を終了するだけになります。",
+    "Long-press mode": "長押しモード",
+    "Turning Windows' ClickLock off is recommended while you use this.":
+        "使用時はWindowsのクリックロック機能オフを推奨します",
+    "* Turning Windows' ClickLock off is recommended when you use drags.":
+        "※ドラッグ操作使用時はWindowsのクリックロック機能オフを推奨します",
+    "Open settings": "設定する",
+    "Function switching interval (ms)": "機能切り替え間隔 (ms)",
+    "First click": "最初のクリックのタイミング",
+    "When turned on": "オン時",
+    "When turned off": "オフ時",
+    "While the gesture is kept on, the function to run changes at a set interval. One gesture can be used for several functions.":
+        "ジェスチャーオンのままにすると、実行する機能が一定時間ごとに切り替わります。1つのジェスチャーで複数の機能を使い分けられます。",
+    "When turned on: one click is sent the moment the gesture turns on, then the functions start changing. You can use long-press mode with clicks that feel the same as usual.\nWhen turned off: the click is sent when the gesture turns off. You can use long-press mode without extra clicks.":
+        "オン時: ジェスチャーオンの瞬間に一度クリックが入り、その後機能の切り替えが始まります。普段のクリック感のまま長押しモードを使用できます。\nオフ時: ジェスチャーオフ時にクリックします。余計なクリック無しで長押しモードを使用できます。",
+    "Functions to run": "起動する機能",
+    "Use with real devices such as a mouse too":
+        "マウスなどの実デバイスでも使用する",
+    "Function name font size (px)": "機能名のフォントサイズ (px)",
+    "Choose a function": "機能を選択",
+    "Key macro": "キーマクロ",
+    "Edit": "編集",
     "Text to type": "入力するテキスト",
     "None": "なし",
     "Key / Mouse / Macro": "キー / マウス / マクロ",
@@ -737,8 +773,8 @@ JA = {
         "GazeFace を更新しています… 更新が終わると自動で起動します。",
     "Starting GazeFace...": "GazeFace を起動しています…",
     'Key / mouse macro': 'キー・マウス マクロ',
-    'With a macro, even a complicated operation takes nothing but your gaze. Choosing the launcher button runs the key and mouse operations below in order. One line is one step, run from the top; the buttons on the right add lines.\nkey ctrl+c: press keys (+ for together, e.g. ctrl+shift+s, win+up, alt+f4, enter, esc, f5)\ntext Hello: type text (pasted through the clipboard, so its content is replaced)\nwait 500: wait this many milliseconds\nmouse left / right / middle / double: click where the pointer is\nwheel up 3: scroll (up / down / left / right, and how many notches)\ndrag left: keep the button pressed; move the pointer, and the next click lets go\nhold left 800: press and hold in place for this many milliseconds\nswipe ↑ medium: press, move that way, let go, and return to the start (small / medium / large = 10 / 25 / 45% of the screen height, or a number of pixels)\nwheelmode vh / hv: start the wheel rotation mode (head tracking turns the wheel: vh = nodding scrolls up and down, hv = turning the head does)':
-        'キーマクロを使えば、複雑な操作も視線だけで行えます。ランチャーのボタンを選ぶと、ここに書いたキー操作やマウス操作を順番に実行します。1 行が 1 つの操作で、上から順に実行します。右のボタンで行を追加できます。\nkey ctrl+c: キーを押す（+ で同時押し。例: ctrl+shift+s、win+up、alt+f4、enter、esc、f5）\ntext こんにちは: 文字を入力（クリップボード経由で貼り付けるため、クリップボードの内容は置き換わります）\nwait 500: 指定したミリ秒だけ待つ\nmouse left / right / middle / double: 今のポインターの位置でクリック\nwheel up 3: ホイールを回す（up / down / left / right と回数）\ndrag left: ボタンを押したままにする。ポインターを動かし、次のクリックで離す\nhold left 800: その場で指定したミリ秒だけ長押し\nswipe ↑ medium: 押したまま指定した方向へ動かして離し、元の位置に戻る（small / medium / large = 画面の高さの 10 / 25 / 45%、または px の数値）\nwheelmode vh / hv: 首振りホイールモードを開始 (ヘッドトラッキングでホイールを回す。vh = 上下の首振りで縦スクロール、hv = 左右の首振りで縦スクロール)',
+    'With a macro, even a complicated operation takes nothing but your gaze. Choosing the launcher button runs the key and mouse operations below in order. One line is one step, run from the top; the buttons on the right add lines.\nkey ctrl+c: press keys (+ for together, e.g. ctrl+shift+s, win+up, alt+f4, enter, esc, f5)\ntext Hello: type text (pasted through the clipboard, so its content is replaced)\nwait 500: wait this many milliseconds\nmouse left / right / middle / double: click where the pointer is\nwheel up 3: scroll (up / down / left / right, and how many notches)\ndrag left: keep the button pressed; move the pointer, and the next click lets go\nhold left 800: press and hold in place for this many milliseconds\nswipe ↑ medium: press, move that way, let go, and return to the start (small / medium / large = 10 / 25 / 45% of the screen height, or a number of pixels)\nwheelmode vh / hv: start the wheel rotation mode (head tracking turns the wheel: vh = nodding scrolls up and down, hv = turning the head does)\nopen C:\\folder\\file.xlsx: open a file (or a folder or web address) with its usual app; after a path in " ", command-line options can follow, e.g. open "C:\\app.exe" /n':
+        'キーマクロを使えば、複雑な操作も視線だけで行えます。ランチャーのボタンを選ぶと、ここに書いたキー操作やマウス操作を順番に実行します。1 行が 1 つの操作で、上から順に実行します。右のボタンで行を追加できます。\nkey ctrl+c: キーを押す（+ で同時押し。例: ctrl+shift+s、win+up、alt+f4、enter、esc、f5）\ntext こんにちは: 文字を入力（クリップボード経由で貼り付けるため、クリップボードの内容は置き換わります）\nwait 500: 指定したミリ秒だけ待つ\nmouse left / right / middle / double: 今のポインターの位置でクリック\nwheel up 3: ホイールを回す（up / down / left / right と回数）\ndrag left: ボタンを押したままにする。ポインターを動かし、次のクリックで離す\nhold left 800: その場で指定したミリ秒だけ長押し\nswipe ↑ medium: 押したまま指定した方向へ動かして離し、元の位置に戻る（small / medium / large = 画面の高さの 10 / 25 / 45%、または px の数値）\nwheelmode vh / hv: 首振りホイールモードを開始 (ヘッドトラッキングでホイールを回す。vh = 上下の首振りで縦スクロール、hv = 左右の首振りで縦スクロール)\nopen C:\\フォルダ\\ファイル.xlsx: ファイル（フォルダや Web アドレスも可）を普段使うアプリで開く。パスを " " で囲むと、後ろにコマンドラインオプションを書ける（例: open "C:\\app.exe" /n）',
     "The full edition could not be set up, so GazeFace runs as the standard edition. Run the installer again to retry.":
         "完全版のセットアップに失敗したため、GazeFace は通常版として動いています。もう一度インストーラーを実行してください。",
     "The update failed. Starting GazeFace...": "更新に失敗しました。GazeFace を起動しています…",

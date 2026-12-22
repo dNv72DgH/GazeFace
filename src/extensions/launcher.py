@@ -485,6 +485,21 @@ class Launcher:
                 self._paste_text(str(s["text"]))
             elif "mouse" in s:
                 self._macro_click(str(s["mouse"]))
+            elif "open" in s:
+                # A file / folder / web address, with its usual app;
+                # "args" (command-line options) go to it as typed, and
+                # it starts in the file's own folder.
+                try:
+                    p = str(s["open"])
+                    a = str(s.get("args", "") or "").strip()
+                    if a:
+                        d = os.path.dirname(p)
+                        os.startfile(p, "open", a,
+                                     d if os.path.isdir(d) else None)
+                    else:
+                        os.startfile(p)
+                except Exception as e:
+                    logger.error("macro open %r failed: %s", s["open"], e)
             elif "wheelmode" in s:
                 # Starts once the launcher has closed; runs until a
                 # gesture ends it (src/wheel_mode.py).

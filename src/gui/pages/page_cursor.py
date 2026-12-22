@@ -30,9 +30,8 @@ from src.i18n import t
 logger = logging.getLogger("PageCursor")
 MAX_ROWS = 3
 HELP_ICON_SIZE = (18, 18)
-MAX_HOLD_TRIG = 10000
 # Slider rows that carry a "?" help marker (topics in src/gui/help_icon.py).
-HELP_ROWS = ("Smooth pointer", "Hold trigger delay(ms)")
+HELP_ROWS = ("Smooth pointer",)
 MAX_SPEED = 1000
 
 
@@ -65,8 +64,8 @@ class FrameSelectGesture(SafeDisposableFrame):
             "Move left": ["spd_left", "", 0, MAX_SPEED],
             # An empty balloon text means no "?" marker on the row.
             "Smooth pointer": ["pointer_smooth", "", 1, 100],
-            "Hold trigger delay(ms)": ["hold_trigger_ms", "", 1,
-                                       MAX_HOLD_TRIG],
+            # The hold delay moved to each click's Action options as
+            # "Click lock (ms)" (2026-12-21).
             # Blendshape smoothing is no longer shown: it is fixed at
             # SHAPE_SMOOTH (see src/detectors/facemesh.py), which is the
             # value every profile shipped with.

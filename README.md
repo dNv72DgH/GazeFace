@@ -32,6 +32,8 @@ It is built for people who find a mouse and keyboard hard or impossible to use (
 - **Gaze launcher** — a full-screen icon grid you pick from by looking, to run keys, macros, apps and more
 - **Gaze task switcher / gaze clipboard history** — switch windows and paste saved text by gaze
 - **Sign-in screen and UAC prompts** (full edition) — registers as a Windows assistive technology so it works before you sign in and on administrator prompts
+- **External switches** — assign clicks and other functions to an external switch that Windows sees as a keyboard
+- **Long-press mode** — keep a gesture on and the function it runs changes at a set interval, so one gesture can do several things
 - **Profiles** — separate settings for different people or situations
 - **Auto recovery and updates** — recovers by itself when something goes wrong, and updates with nothing but face control
 
@@ -250,7 +252,6 @@ The menu on the left has Home, Cursor, Mouse, Keyboard, Extensions, Bookmarks an
 
 - **Move up / down / right / left** — pointer speed for head movement in each direction (0–1000). 0 means the pointer does not move that way. Too high a speed makes the pointer uncontrollable, so change it in small steps.
 - **Smooth pointer** — larger values move the pointer more smoothly, at the cost of more delay.
-- **Hold trigger delay (ms)** — after the first click, keeping the gesture up for this long turns it into a held press (drag).
 
 ### Mouse
 
@@ -269,6 +270,20 @@ Functions you can bind:
 
 **Shortcut key (external switch)**: switched on in a function's "Action options", an external switch that Windows sees as a keyboard (an accessibility switch, for example) runs that function. The default keys are Win + Shift + a letter that nothing else uses; change them with "Assign" ("Default" in that screen puts the default back). Works while no face is in view, too.
 
+#### Left, middle and right click
+
+Action options (set for each click):
+
+- **Long-press mode** (off by default) — while the gesture is kept on, the function to run changes at a set interval, so one gesture can be used for several functions. The name of the function is shown beside the pointer; turning the gesture off runs the one shown. It works with external switches (shortcut keys) too. "Settings" has:
+  - **Use with real devices such as a mouse too** (off by default) — also uses long-press mode for buttons you press by hand on a mouse and the like.
+  - **Function switching interval (ms)** — how long until the next function (default 1000).
+  - **First click** — **When turned on**: one click is sent the moment the gesture turns on, then the functions start changing. **When turned off**: the click is sent when the gesture turns off, so there are no extra clicks.
+  - **Function name font size (px)**
+  - **Functions to run** — the functions and their order. The first is the click itself; with drags, key macros and the functions of the Mouse page you can have up to 20.
+- **Click lock (ms)** — after the click, keeping the gesture up for this long turns it into a held press (drag). It does not work while long-press mode is on.
+
+Turning Windows' ClickLock off is recommended when you use long-press mode or drags. "Open settings" beside the note opens the Windows mouse settings.
+
 #### Gaze Jump
 
 Moves the pointer near where you are looking. Webcam gaze detection has limited accuracy, so it only takes you to the rough area; together with Gaze move or head tracking it gets you there precisely and quickly. A gaze calibration is needed first.
@@ -283,9 +298,13 @@ Action options:
 
 #### Gaze move
 
-Shows 8 direction arrows and a centre target, and highlights the arrow you look toward. When the display time is up, the pointer moves straight that way (looking at the centre cancels). While it moves, the Gaze move gesture again stops the pointer, and any other gesture immediately runs its own action.
+Shows 8 direction arrows and a centre target, and highlights the arrow you look toward. When the display time is up, the pointer moves straight that way (looking at the centre cancels). While it moves, the Gaze move gesture again stops the pointer, and the gesture of a function chosen under "Functions that start directly" immediately runs that function.
 
-Action options: **Arrow display time (ms)**, **Move speed (px/s)**.
+Action options:
+
+- **Arrow display time (ms)**, **Move speed (px/s)**
+- **Disable gestures while the arrows show** (on by default) — other gestures do nothing while the arrows are on screen.
+- **Functions that start directly** — choose which of the functions assigned now start directly when used during a gaze move. A function left unticked only ends the gaze move (by default only Gaze Jump is unticked).
 
 #### Head-turn wheel mode
 
@@ -314,6 +333,7 @@ These belong to the gesture and carry over if you bind it to a different functio
 - **Block simultaneous input** — while this gesture is moving, gestures with a lower priority are ignored (**Movement sensitivity**, **Priority**).
 - **Disable on strong reaction** — keeps a gesture from misfiring when you laugh suddenly and the like (**Sensitivity**, **Disabled time (s)**).
 - **Chattering prevention** — stops a click or other input from being entered several times in a row by accident. After any input, this gesture's clicks and key presses are ignored for the **Interval (ms)** (recommended on).
+- **Disable while the pointer moves** — makes no new input from this gesture while head tracking moves the pointer. The higher the **Movement sensitivity**, the slower a move that already counts.
 - **Details → Disable automatic direction correction / Disable automatic threshold correction** — leaves this gesture out of that automatic correction (Advanced settings).
 
 ### Keyboard
@@ -350,6 +370,7 @@ Item types:
   - `hold left 800` — press and hold in place for this many milliseconds
   - `swipe ↑ medium` — press, move that way, let go, and return to the start (small / medium / large = 10 / 25 / 45% of the screen height, or a number of pixels)
   - `wheelmode vh / hv` — start the head-turn wheel mode
+  - `open C:\folder\file.xlsx` — open a file (or a folder or web address) with its usual app; after a path in `" "`, command-line options can follow, e.g. `open "C:\app.exe" /n`
 - **Open file** — opens an app, document, folder and so on (arguments optional).
 - **Sub-launcher** — opens another page (a nested launcher).
 - **Extension** — opens the clipboard history or the task switcher.

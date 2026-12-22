@@ -15,6 +15,7 @@ import concurrent.futures as futures
 import ctypes
 from ctypes import wintypes
 import logging
+import math
 import threading
 import time
 import tkinter as tk
@@ -628,6 +629,28 @@ class MouseController(metaclass=Singleton):
     # Head-tracking (velocity model — unchanged behaviour)
     # ------------------------------------------------------------------ #
 
+    def _record_move(self, px) -> None:
+        """Head-tracking pointer moves (time, px); pointer thread."""
+        q = self.__dict__.get("_moves")
+        if q is None:
+            import collections
+            q = self._moves = collections.deque(maxlen=256)
+        q.append((time.monotonic(), float(px)))
+
+    def pointer_speed(self, window_s=0.2) -> float:
+        """How fast head tracking moved the pointer over the last
+        `window_s`, px/s. 0 while it is held still (jump, freeze, gaze
+        move...) or follows the gaze. Any thread."""
+        q = self.__dict__.get("_moves")
+        if not q:
+            return 0.0
+        now = time.monotonic()
+        total = 0.0
+        for t0, px in list(q):
+            if now - t0 <= window_s:
+                total += px
+        return total / window_s
+
     def _head_tick(self) -> None:
         # While a pointer-jump is in flight, a double-click is freezing
         # the cursor, or a gesture is mid-motion (motion-freeze), the
@@ -669,6 +692,9 @@ class MouseController(metaclass=Singleton):
 
         _reveal_cursor()
         pyautogui.move(xOffset=vel_x, yOffset=vel_y)
+        # How far head tracking moved the pointer, for "Disable while the
+        # pointer moves" (gesture options; pointer_speed()).
+        self._record_move(math.hypot(vel_x, vel_y))
         # Head mode moves relatively, so the window being dragged has to
         # be told where the pointer landed rather than where we aimed.
         _drag_own_window()
@@ -757,6 +783,16 @@ class MouseController(metaclass=Singleton):
 
     def is_gaze_move_active(self) -> bool:
         return self._gaze_move_active
+
+    def gaze_move_arrows_showing(self) -> bool:
+        """A gaze move is showing its arrows (choosing the direction)."""
+        s = self._gaze_move_session
+        if not self._gaze_move_active or s is None:
+            return False
+        try:
+            return bool(s.arrows_showing())
+        except Exception:
+            return False
 
     # ------------------------------------------------------------------ #
     # Wheel rotation mode (src/wheel_mode.py)

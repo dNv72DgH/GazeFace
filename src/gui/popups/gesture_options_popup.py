@@ -165,6 +165,8 @@ class GestureOptionsPopup:
         # close-eye). Default 0 = no hold.
         self._build_hold_section()
         self._build_chattering_section()
+        # Left column (2026-12-21 "ポインタ移動中は無効 一列目に配置").
+        self._build_move_off_section()
         self._col = right
         self._build_motion_freeze_section()
         self._build_block_section()
@@ -901,6 +903,25 @@ class GestureOptionsPopup:
                                    STRONG_SECS_DEFAULT, STRONG_SECS_MIN,
                                    STRONG_SECS_MAX),
                 "gesture_strong_off_secs", top_pad=8)
+
+    def _build_move_off_section(self):
+        """Disable while the pointer moves (2026-12-20; Keybinder
+        _update_move_off). Off by default; sensitivity 1..100."""
+        from src.controllers.keybinder import MOVE_OFF_SENS_DEFAULT
+        self.move_off_var = tk.BooleanVar(value=bool(
+            (ConfigManager().config.get("gesture_move_off_enabled", {})
+             or {}).get(self.gesture, False)))
+        section_with_help(self._col, t("Disable while the pointer moves"),
+                          "Disable while the pointer moves",
+                          pady=(16, 8), variable=self.move_off_var,
+                          command=lambda: self._save_strong(
+                              "gesture_move_off_enabled",
+                              bool(self.move_off_var.get())))
+        self._int_slider_row(
+            t("Sensitivity"), STRONG_MIN, STRONG_MAX,
+            self._strong_value("gesture_move_off_sens", MOVE_OFF_SENS_DEFAULT,
+                               STRONG_MIN, STRONG_MAX),
+            "gesture_move_off_sens", top_pad=0)
 
     def _strong_enabled_map(self):
         return dict(ConfigManager().config.get(

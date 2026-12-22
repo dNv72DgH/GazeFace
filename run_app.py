@@ -404,6 +404,12 @@ class MainApp(gui.MainGui, Pipeline):
                 switch_keys.drain()
             except Exception as e:
                 logging.error("switch keys: %s", e)
+            # Real mouse buttons in long-press mode (src/device_clicks.py).
+            try:
+                from src import device_clicks
+                device_clicks.drain()
+            except Exception as e:
+                logging.error("device clicks: %s", e)
             # Run detectors and controllers.
             t0 = time.monotonic()
             self.pipeline_tick()

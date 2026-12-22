@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GazeFace — Control your PC with your face</title>
+<meta name="description" content="GazeFace is a free, open-source app that lets you control a Windows PC with nothing but a webcam. Move your head to move the pointer and use facial gestures to click and type.">
+<meta property="og:title" content="GazeFace — Control your PC with your face">
+<meta property="og:description" content="A free, open-source app to control Windows with just a webcam.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://dnv72dgh.github.io/GazeFace/wordmark.png">
+<link rel="canonical" href="https://dnv72dgh.github.io/GazeFace/">
+<link rel="alternate" hreflang="en" href="https://dnv72dgh.github.io/GazeFace/">
+<link rel="alternate" hreflang="ja" href="https://dnv72dgh.github.io/GazeFace/ja/">
+<link rel="alternate" hreflang="x-default" href="https://dnv72dgh.github.io/GazeFace/">
+<script>
+  // Visitors in Japan get the Japanese page. Judged in the browser (time zone
+  // or language), so no address is sent to a lookup service. Choosing
+  // "English" there comes back with ?lang=en, which is then remembered.
+  (function () {
+    if (location.protocol === "file:") return;
+    var keep = new URLSearchParams(location.search).get("lang") === "en";
+    try {
+      if (keep) localStorage.setItem("gazeface-lang", "en");
+      else keep = localStorage.getItem("gazeface-lang") === "en";
+    } catch (e) {}
+    if (keep) return;
+    var zone = "";
+    try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {}
+    if (zone === "Asia/Tokyo" || zone === "Japan" || /^ja\b/i.test(navigator.language || ""))
+      location.replace("ja/" + location.hash);
+  })();
+</script>
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <nav>
+      <a href="#why">Why GazeFace</a>
+      <a href="#features">Features</a>
+      <a href="#start">Getting started</a>
+      <a href="#faq">FAQ</a>
+      <a href="ja/" hreflang="ja">日本語</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <img class="wordmark" src="wordmark.png" alt="" width="1504" height="244">
+    <h1>Control your PC with your face,<br>using just a webcam</h1>
+    <p class="lead">Move your head to move the pointer. Open your mouth, raise an eyebrow or close an eye to click or press keys. Gaze, head and face work together, so that people who cannot use their hands can work a computer without help, well enough to do their job.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/dNv72DgH/GazeFace/releases/latest/download/GazeFace-Setup.exe">Free download</a>
+      <a class="btn secondary" href="https://github.com/dNv72DgH/GazeFace#readme">Read the manual</a>
+    </div>
+    <p class="note">Windows 10 / 11 (64-bit) · any ordinary webcam</p>
+    <figure class="demo short">
+      <iframe src="https://www.youtube-nocookie.com/embed/2sqzHBde6Qs?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=2sqzHBde6Qs&amp;playsinline=1&amp;rel=0" title="GazeFace short video (captions in Japanese)" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <figcaption>Captions in Japanese · <a href="https://youtu.be/3g6_iSFBrsk">watch the full video (13 min)</a></figcaption>
+    </figure>
+    <script>
+      // YouTube embeds need a page URL (Referer). Opened as a local file
+      // they show a player configuration error, so link out instead.
+      if (location.protocol === "file:") {
+        var f = document.querySelector(".demo.short iframe");
+        var a = document.createElement("a");
+        a.className = "yt-fallback"; a.href = "https://youtube.com/shorts/2sqzHBde6Qs";
+        a.textContent = "Watch the short on YouTube (it plays here once the site is online)";
+        f.replaceWith(a);
+      }
+    </script>
+  </div>
+
+  <section id="why">
+    <h2>For people who won't give up their work</h2>
+    <p class="pitch">Until now, most assistive software has been built for communication or learning. Not much of it has the <strong>features to stand up to real work</strong> for people of working age who want to keep their jobs. GazeFace supports beginners, and it gives strong support to <strong>people who won't give up their work</strong>.</p>
+    <div class="grid">
+      <div class="card"><h3>Built for real work</h3><p>A gaze launcher that runs macros of keys and clicks, drags, shortcuts, clipboard history and window switching. It covers almost everything in Windows.</p></div>
+      <div class="card"><h3>Doesn't take over the pointer</h3><p>Unlike dedicated eye-gaze devices, it does not take control of the mouse pointer away from you. Use it alongside a hand-held mouse or the input devices you already have.</p></div>
+      <div class="card"><h3>Fits many conditions and devices</h3><p>If you can move your head or face even a little, you can use every feature. If you cannot, external switches are supported too, so most features are still available.</p><p>Add or drop features to suit your condition. It does not get in the way of other assistive devices.</p></div>
+      <div class="card"><h3>Simple to use, with plenty of settings</h3><p>For beginners and advanced users alike.</p></div>
+      <div class="card"><h3>Less tiring</h3><p>Head, face and gaze each do a little, so the strain doesn't build up in your neck or eyes. Made for long working hours.</p></div>
+      <div class="card"><h3>One webcam, free</h3><p>No expensive equipment. Download it and try it right away.</p></div>
+    </div>
+  </section>
+
+  <section id="compare">
+    <h2>How it differs from dedicated eye-gaze devices</h2>
+    <div class="table-scroll">
+      <table class="compare">
+        <thead><tr><th scope="col"></th><th scope="col">Typical eye-gaze device</th><th scope="col">GazeFace</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Hardware</th><td>A dedicated eye tracker</td><td class="gf">One ordinary webcam</td></tr>
+          <tr><th scope="row">Moving the pointer</th><td>Gaze only</td><td class="gf">Gaze and head movement</td></tr>
+          <tr><th scope="row">Clicking</th><td>Dwell (look for a while) or an external switch</td><td class="gf">Facial gestures or an external switch</td></tr>
+          <tr><th scope="row">Pointer control</th><td>In most cases, eye gaze only</td><td class="gf">Not taken over; works alongside a mouse and other devices</td></tr>
+          <tr><th scope="row">Strain</th><td>Falls on the eyes</td><td class="gf">Shared by head, face and gaze</td></tr>
+          <tr><th scope="row">Gaze accuracy</th><td>High</td><td class="gf">Low. Snapping to links and buttons, Gaze move and fine-tuning with your head bring it to mouse-like precision</td></tr>
+          <tr><th scope="row">Setup</th><td>Harder, with many limits such as position and monitor size</td><td class="gf">Very easy. As long as your face is in view, it still works to some extent even if the camera ends up at an angle</td></tr>
+          <tr><th scope="row">Cost to start</th><td>Hundreds to thousands of US dollars</td><td class="gf">Free to a few tens of US dollars</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="compare-note">Eye-gaze devices differ from product to product. The table shows the general picture.</p>
+  </section>
+
+  <section id="features">
+    <h2>Features</h2>
+    <div class="grid">
+      <div class="card"><h3>Head tracking</h3><p>The pointer follows your head, with a separate speed for each direction.</p></div>
+      <div class="card"><h3>Facial gestures</h3><p>Bind more than 20 expressions to clicks, double clicks, drags, keys or shortcuts.</p></div>
+      <div class="card"><h3>Gaze Jump</h3><p>Jump the pointer to where you are looking. It snaps onto the nearest link or button.</p></div>
+      <div class="card"><h3>Head-turn scrolling</h3><p>Turn your head to spin the mouse wheel and scroll pages.</p></div>
+      <div class="card"><h3>Gaze launcher</h3><p>Look at full-screen tiles to run keys, macros or apps. Choose how many tiles it shows.</p></div>
+      <div class="card"><h3>Gaze move</h3><p>After a Gaze Jump, look at one of the arrows to move the pointer that way.</p></div>
+      <div class="card"><h3>Gaze clipboard history</h3><p>Look at copied text to paste it. Pin text you use often.</p></div>
+      <div class="card"><h3>Gaze task switcher</h3><p>Look at an open window to switch to it.</p></div>
+      <div class="card"><h3>External switches</h3><p>Assign clicks and other functions to an external switch that Windows sees as a keyboard.</p></div>
+      <div class="card"><h3>Long-press mode</h3><p>Keep a gesture on and the function it runs changes at a set interval, so one gesture can do several things.</p></div>
+      <div class="card"><h3>Works at sign-in</h3><p>The full edition also works on the sign-in screen, the lock screen and UAC prompts.</p></div>
+      <div class="card"><h3>Profiles</h3><p>Switch all your settings at once for different people or situations.</p></div>
+      <div class="card"><h3>Self-recovery and updates</h3><p>Recovers by itself when something goes wrong, and updates with face control alone.</p></div>
+    </div>
+  </section>
+
+  <section id="screens">
+    <h2>Screenshots</h2>
+    <div class="shots">
+      <figure class="wide">
+        <img src="media/main-arrows.webp" alt="The GazeFace settings window, with eight direction arrows shown around the screen after a Gaze Jump" width="1280" height="653" loading="lazy">
+        <figcaption>The settings window. After a Gaze Jump, arrows appear around it; look at one to move the pointer that way.</figcaption>
+      </figure>
+      <figure>
+        <img src="media/launcher.webp" alt="Gaze launcher: tiles for right click, double click, copy, paste, Enter and more" width="1280" height="720" loading="lazy">
+        <figcaption>Gaze launcher. Pick a tile by looking at it.</figcaption>
+      </figure>
+      <figure>
+        <img src="media/clipboard.webp" alt="Gaze clipboard history: copied text shown as tiles" width="1280" height="720" loading="lazy">
+        <figcaption>Gaze clipboard history. Look at saved text to paste it.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="start">
+    <h2>Getting started</h2>
+    <ol class="steps">
+      <li>Run the installer and choose the <strong>full edition</strong> (recommended) or the <strong>standard edition</strong>.</li>
+      <li>Place the webcam so it sees your face from the front, then start GazeFace.</li>
+      <li>The first time, gaze calibration starts. Look at each green dot as it appears.</li>
+      <li>Turn on <strong>Face control</strong>. Your head now moves the pointer and your expressions click.</li>
+      <li>On the Mouse and Keyboard pages, bind expressions to actions and tune how strongly they react.</li>
+    </ol>
+  </section>
+
+  <section id="editions">
+    <h2>Full edition and standard edition (both free)</h2>
+    <div class="two">
+      <div class="card">
+        <h3>Full edition (recommended)</h3>
+        <ul>
+          <li>Works on the sign-in screen, the lock screen and UAC prompts</li>
+          <li>Controls windows running as administrator, such as Task Manager</li>
+          <li>A small driver fixes the pointer that Windows sometimes hides after sign-in</li>
+          <li>Almost everything can be done without help</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Standard edition</h3>
+        <ul>
+          <li>Runs with normal rights; no certificate or driver is installed</li>
+          <li>Cannot control administrator windows or the sign-in screen, so you may sometimes need help</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="requirements">
+    <h2>Requirements</h2>
+    <div class="two">
+      <div class="card">
+        <h3>Minimum</h3>
+        <ul>
+          <li>Windows 10 / 11 (64-bit)</li>
+          <li>4-core CPU (Core i5 8th gen / Ryzen 5 3000 or better)</li>
+          <li>8 GB RAM, 1 GB free disk space</li>
+          <li>Integrated GPU with Direct3D 11</li>
+          <li>Webcam, 720p at 30 fps</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Recommended</h3>
+        <ul>
+          <li>6 or more CPU cores</li>
+          <li>16 GB RAM</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="privacy">
+    <h2>Privacy</h2>
+    <ul class="plain">
+      <li>Camera images are processed only on your PC. They are never saved or sent anywhere.</li>
+      <li>GazeFace finds the positions of your eyes, nose and mouth. It does not recognise or identify faces.</li>
+      <li>The only network traffic is checking for and downloading updates (GitHub).</li>
+    </ul>
+  </section>
+
+  <section id="faq">
+    <h2>FAQ</h2>
+    <dl class="faq">
+      <dt>Does it cost anything?</dt>
+      <dd>No. It is free and open source under the Apache License 2.0.</dd>
+      <dt>Do I need a special camera or eye tracker?</dt>
+      <dd>No. An ordinary webcam (720p, 30 fps or better) is enough.</dd>
+      <dt>Can I use it with my eyes alone?</dt>
+      <dd>Gaze brings the pointer to roughly the right place. Fine positioning is done with your head, and clicks with your expressions.</dd>
+      <dt>Can I use it with a mouse or an eye-gaze device?</dt>
+      <dd>Yes. GazeFace does not take over the mouse pointer, so it works alongside a hand-held mouse or an eye-gaze device. Turn on only the features you need.</dd>
+      <dt>My face is not detected.</dt>
+      <dd>Place the camera so it sees your face from the front, and avoid a dark room or strong backlight. Another app using the camera also stops it.</dd>
+      <dt>Is it a medical device?</dt>
+      <dd>No. It is not intended for medical use.</dd>
+    </dl>
+  </section>
+
+  <footer>
+    <p>GazeFace — <a href="https://github.com/dNv72DgH/GazeFace">GitHub</a> · <a href="https://github.com/dNv72DgH/GazeFace/releases">Releases</a> · <a href="https://github.com/dNv72DgH/GazeFace/blob/main/LICENSE">Apache License 2.0</a></p>
+  </footer>
+</div>
+</body>
+</html>
