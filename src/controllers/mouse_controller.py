@@ -1160,7 +1160,7 @@ class MouseController(metaclass=Singleton):
                 # can jump-then-glide in one gesture.
                 try:
                     then_gm = bool(ConfigManager().config.get(
-                        "pointer_jump_then_gaze_move", False))
+                        "pointer_jump_then_gaze_move", True))
                 except Exception:
                     then_gm = False
             except Exception as e:

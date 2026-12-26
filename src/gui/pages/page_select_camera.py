@@ -24,6 +24,7 @@ from src import camera_zoom
 from src.camera_manager import CameraManager
 from src.config_manager import ConfigManager
 from src.gui.frames.safe_disposable_frame import SafeDisposableScrollableFrame
+from src.gui.help_icon import HelpIcon
 from src.i18n import t
 
 logger = logging.getLogger("PageSelectCamera")
@@ -126,9 +127,12 @@ class PageSelectCamera(SafeDisposableScrollableFrame):
 
         row = customtkinter.CTkFrame(self, fg_color="transparent")
         row.grid(row=2, column=0, padx=20, pady=(0, 4), sticky="nw")
-        label = customtkinter.CTkLabel(row, text=t("Zoom (x)"))
+        head = customtkinter.CTkFrame(row, fg_color="transparent")
+        head.grid(row=0, column=0, columnspan=2, sticky="nw")
+        label = customtkinter.CTkLabel(head, text=t("Zoom (x)"))
         label.cget("font").configure(size=16, weight="bold")
-        label.grid(row=0, column=0, columnspan=2, sticky="nw")
+        label.pack(side="left")
+        HelpIcon(head, "Zoom (x)").pack(side="left", padx=(8, 0))
         self.zoom_slider = customtkinter.CTkSlider(
             row, from_=camera_zoom.RATE_MIN, to=camera_zoom.RATE_MAX,
             number_of_steps=ZOOM_STEPS, width=240,

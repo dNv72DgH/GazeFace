@@ -140,6 +140,17 @@ JA = {
     "Click a profile to use it.": "クリックでプロファイルを切替",
     "Select a Camera": "カメラを選択",
     "Zoom (x)": "拡大率 (倍)",
+    "Enlarges the area around your face before detecting it. Your "
+    "face is lost less often, and the gesture values tend to waver "
+    "less. After someone else has come into the picture, it returns"
+    " to your face sooner. About 2 is enough.\n"
+    "To change the enlarged place, click or drag in the picture. "
+    "Calibrate your gaze again after changing these settings.":
+        "顔の周りを拡大して検出します。顔を見失いにくくなり、ジェスチャー"
+        "値のぶれも減りやすくなります。他の人が映り込んだ後も、自分の顔に"
+        "早く戻ります。2倍程度で十分です。\n"
+        "拡大する場所は、映像をクリックまたはドラッグして変更できます。設"
+        "定を変えた後は、視線キャリブレーションをやり直してください。",
 
     # ---- Mouse binding page ----
     "Mouse binding": "マウス バインディング",
@@ -352,9 +363,6 @@ JA = {
         "なる）。その変化を自動で学習して取り除き、どちらを向いても同じ"
         "感度で反応するようにします。0 でオフ。",
     # Action options additions
-    "Allow Gaze Jump even when Face control is off": "顔操作がオフでも視線ジャンプを許可",
-    "By default Gaze Jump (and every other face-driven action) is suppressed while the Face control toggle in the bottom-left is off. Enable this if you want Gaze Jump specifically to still fire even with Face control off.":
-        "デフォルトでは、左下の顔コントロールトグルがオフのとき視線ジャンプ (および全ての顔由来動作) は抑制されます。視線ジャンプだけは顔コントロールオフでも動かしたい場合はこれを有効化してください。",
     # Diagnostics section
     "Diagnostics": "診断",
     "Use when reporting an issue that's hard to reproduce (e.g. head tracking sometimes freezes). Verbose mode writes DEBUG-level events to log.txt; the file rotates so older sessions are kept (log.txt.1 ... log.txt.4).":

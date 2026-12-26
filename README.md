@@ -294,8 +294,7 @@ Action options:
 - **Dwell time (ms)** — how long after the gesture the jump happens. The pointer is held still meanwhile.
 - **Link snap** (on by default) — if a button or link is near where the jump lands, the pointer goes onto it. **Range (px)** sets how far to look. In some apps and sites this does not work or picks the wrong thing.
 - **Visual cue** (off by default) — colours the landing animation when the jump snaps onto a button or link.
-- **Start Gaze move right after the jump** — opens the Gaze move arrows right after the jump, so you can glide the rest of the way (recommended on).
-- **Allow Gaze Jump even when Face control is off**
+- **Start Gaze move right after the jump** — opens the Gaze move arrows right after the jump, so you can glide the rest of the way (on by default, recommended on).
 
 #### Gaze move
 

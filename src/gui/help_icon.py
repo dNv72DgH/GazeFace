@@ -112,6 +112,15 @@ HELP_TEXTS = {
         "Ignore blinks / involuntary movements",
         "Keeps a blink or an involuntary movement from stopping the "
         "pointer by accident."),
+    # ---- camera ----
+    "Zoom (x)": (
+        "Zoom (x)",
+        "Enlarges the area around your face before detecting it. Your "
+        "face is lost less often, and the gesture values tend to waver "
+        "less. After someone else has come into the picture, it returns"
+        " to your face sooner. About 2 is enough.\n"
+        "To change the enlarged place, click or drag in the picture. "
+        "Calibrate your gaze again after changing these settings."),
     # ---- cursor page ----
     "Smooth pointer": (
         "Smooth pointer",

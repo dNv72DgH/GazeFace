@@ -562,16 +562,10 @@ class Keybinder(metaclass=Singleton):
         Implementation lives in MouseController.begin_pointer_jump.
         """
         # Honour the Face-control toggle: when face control is off, no
-        # face-driven cursor manipulation should happen — including
-        # Gaze Jump. The user can override this on a per-bind basis
-        # via the action options popup (pointer_jump_ignore_face_control)
-        # if they want Gaze Jump to fire even with face control off
-        # (e.g. they keep face control off for ambient pose but still
-        # want a deliberate gaze gesture to snap the cursor).
+        # face-driven cursor manipulation should happen - including
+        # Gaze Jump.
         try:
-            ignore_fc = bool(ConfigManager().config.get(
-                "pointer_jump_ignore_face_control", False))
-            if (not ignore_fc) and (not MouseController().is_active.get()):
+            if not MouseController().is_active.get():
                 logger.info("Gaze Jump skipped: face control is off")
                 return
         except Exception:

@@ -51,7 +51,7 @@
     "gesture_freeze_grace_ms": {},
     "gaze_move_display_ms": 2000,
     "gaze_move_speed": 50,
-    "pointer_jump_then_gaze_move": false,
+    "pointer_jump_then_gaze_move": true,
     "gaze_move_reference": "center",
     "gaze_keyboard_dwell_ms": 800
 }

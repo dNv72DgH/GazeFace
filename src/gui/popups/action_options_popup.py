@@ -512,23 +512,11 @@ class ActionOptionsPopup:
 
         self._build_snap_options()
 
-        # Face-control override checkbox. (right column)
         self._col = self._col_right
-        self.ignore_fc_var = tk.BooleanVar(
-            value=bool(ConfigManager().config.get(
-                "pointer_jump_ignore_face_control", False)))
-        ignore_fc_cb = customtkinter.CTkCheckBox(
-            master=self._col,
-            text=t("Allow Gaze Jump even when Face control is off"),
-            variable=self.ignore_fc_var,
-            onvalue=True, offvalue=False,
-            command=self._on_ignore_fc_toggle)
-        ignore_fc_cb.pack(padx=20, pady=(16, 4), anchor="w")
-
         # Chain into Gaze move right after the jump lands.
         self.then_gm_var = tk.BooleanVar(
             value=bool(ConfigManager().config.get(
-                "pointer_jump_then_gaze_move", False)))
+                "pointer_jump_then_gaze_move", True)))
         # The checkbox is its own label, so its help marker sits beside
         # the control rather than after a heading.
         then_gm_row = customtkinter.CTkFrame(
@@ -648,12 +636,6 @@ class ActionOptionsPopup:
         ConfigManager().set_temp_config(
             "pointer_jump_then_gaze_move",
             bool(self.then_gm_var.get()))
-        ConfigManager().apply_config()
-
-    def _on_ignore_fc_toggle(self):
-        ConfigManager().set_temp_config(
-            "pointer_jump_ignore_face_control",
-            bool(self.ignore_fc_var.get()))
         ConfigManager().apply_config()
 
     def _on_jump_slider_drag(self, value):
