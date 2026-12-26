@@ -62,12 +62,26 @@ def _setup_logging():
     from src.rotating_log import ResilientRotatingFileHandler
     fmt = "%(asctime)s %(levelname)s %(name)s: %(funcName)s: %(message)s"
     # A file of its own: next to the everyday copy's log.txt when this
-    # runs as the user (UAC prompt), and easy to find on its own when it
-    # runs as SYSTEM (sign-in screen, ProgramData).
+    # runs as the user (UAC prompt), in SYSTEM's own folder when it runs
+    # as SYSTEM (sign-in screen, see paths.system_data_dir).
     h = ResilientRotatingFileHandler(
         str(paths.user_data_dir() / "log_secure.txt"), mode="a",
         maxBytes=1024 * 1024, backupCount=2, encoding="utf-8")
     logging.basicConfig(format=fmt, level=logging.INFO, handlers=[h])
+
+
+def _settings_fallback():
+    """No settings in this copy's own folder (it could not be made or
+    written): read the ones the user's copy left, where they are. Reading
+    them there is harmless, writing is switched off (_read_only_config),
+    and someone may have no other way to sign in."""
+    if (paths.configs_dir() / "default.json").is_file():
+        return
+    left = paths.signin_data_dir() / "configs"
+    if (left / "default.json").is_file():
+        logger.error("no settings in %s - reading %s",
+                     paths.configs_dir(), left)
+        paths.configs_dir = lambda: left
 
 
 def _read_only_config():
@@ -88,6 +102,7 @@ def _read_only_config():
             setattr(cm, name,
                     lambda self, *a, _n=name, **k:
                     logger.debug("settings write skipped (lite): %s", _n))
+    cm.CAN_SAVE = False
 
 
 def _no_restart():
@@ -125,10 +140,8 @@ class Lite:
         lite_mode.ACTIVE = True
         cm = ConfigManager()
         cm.start()
-        # No GPU: Gaze move and the jump flourish take their tk paths.
         for d in (cm.config, getattr(cm, "temp_config", None)):
-            if isinstance(d, dict):
-                d["qt_overlay"] = False
+            lite_mode.filter_config(d)
         # Only the actions lite mode runs; no keyboard bindings at all.
         cm.mouse_bindings = lite_mode.filter_mouse_bindings(cm.mouse_bindings)
         cm.temp_mouse_bindings = dict(cm.mouse_bindings)
@@ -178,10 +191,17 @@ class Lite:
         if self._closing:
             return
         try:
+            # External switches (src/switch_keys.py), with or without a
+            # face in view; only the actions lite mode runs.
+            from src import switch_keys
+            switch_keys.drain()
+        except Exception as e:
+            logger.error("lite switch keys: %s", e)
+        try:
             from src.camera_manager import CameraManager
             from src.controllers import Keybinder, MouseController
             from src.detectors import FaceMesh
-            FaceMesh().detect_frame(CameraManager().get_raw_frame())
+            FaceMesh().detect_frame(*CameraManager().get_shot())
             if FaceMesh().get_landmarks() is not None:
                 MouseController().act(FaceMesh().get_track_loc())
                 Keybinder().act(FaceMesh().get_blendshapes())
@@ -264,14 +284,22 @@ class Lite:
 
 
 def main() -> int:
-    paths.ensure_user_data()
-    _setup_logging()
+    try:
+        paths.user_data_dir().mkdir(parents=True, exist_ok=True)
+        _setup_logging()
+    except Exception:
+        pass            # no log is no reason to leave the user without input
     from src import desktop_guard
     logger.info("===== GazeFace lite starting on desktop %s (exe=%s) =====",
                 desktop_guard.own_desktop(), sys.executable)
     from src import single_instance
     single_instance.acquire(paths.configs_dir(), quiet=True,
                             scope=desktop_guard.own_desktop())
+    # Only once this is the one copy: Windows starts the sign-in one more
+    # than once, and this replaces the settings the other is reading.
+    paths.adopt_signin_settings()
+    paths.ensure_user_data()
+    _settings_fallback()
     _read_only_config()
     _no_restart()
 

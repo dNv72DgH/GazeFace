@@ -25,10 +25,10 @@ class Pipeline:
 
     def pipeline_tick(self) -> None:
 
-        frame_rgb = CameraManager().get_raw_frame()
+        frame_rgb, window = CameraManager().get_shot()
 
         # Detect landmarks (async) and save in it's buffer
-        FaceMesh().detect_frame(frame_rgb)
+        FaceMesh().detect_frame(frame_rgb, window)
 
         # Get facial landmarks
         landmarks = FaceMesh().get_landmarks()

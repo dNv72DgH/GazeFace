@@ -12,4 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from .main_gui import *
+# Nothing is imported here on purpose. The overlay process imports from
+# this package too, and importing main_gui here made it load the whole app
+# (camera, face model, every settings page): 1.6 s and over 100 MB for
+# nothing.

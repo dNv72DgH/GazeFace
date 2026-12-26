@@ -4,7 +4,7 @@
 #   * computes the gaze-selected cell on the tk main loop (reusing the
 #     calibration polynomial), and
 #   * pushes render commands (open / highlight / cells / close) to a
-#     persistent Qt subprocess that does the GPU-accelerated drawing.
+#     persistent subprocess that does the drawing (overlay_entry.py).
 #
 # This keeps all face/gaze logic in the main process and isolates the Qt
 # event loop in its own process.
@@ -31,7 +31,7 @@ _ACCENT = "#4CC2FF"
 
 
 def _overlay_command():
-    """How to launch the overlay subprocess in this environment.
+    """How to launch the overlay with subprocess.Popen.
 
     Always the ORDINARY exe, never sys.executable.
 
@@ -40,10 +40,8 @@ def _overlay_command():
     the AppInfo service can mint a UIAccess token). Every overlay spawn
     failed, which takes the gaze grid, the launcher and the ring with it.
 
-    ShellExecuteEx would start it, but cannot hand back a stdin pipe, and
-    that pipe IS the command channel to the overlay. So the overlay runs
-    from the plain exe. It only draws — it sends no input — so it has no
-    use for the flag anyway; it still inherits our integrity level.
+    Started this way the overlay draws the same, but lies behind the
+    on-screen keyboard; see _front_exe() for the other way.
     """
     if getattr(sys, "frozen", False):
         exe = os.path.join(os.path.dirname(os.path.abspath(sys.executable)),
@@ -54,7 +52,32 @@ def _overlay_command():
     # Dev: run the module from the project root.
     root = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.dirname(os.path.abspath(__file__)))))
-    return [sys.executable, "-m", "src.gui.qt_overlay.overlay_main"], root
+    return [sys.executable, "-m", "src.gui.qt_overlay.overlay_entry"], root
+
+
+def _front_exe():
+    """The exe to start the overlay from so that it lies in front of the
+    on-screen keyboard (see overlay_process.py), or None where that is
+    not possible: only an app that has the UIAccess flag itself can hand
+    it on, and never on the sign-in screen."""
+    try:
+        from src import lite_mode, ui_access
+        if (lite_mode.ACTIVE or not getattr(sys, "frozen", False)
+                or not ui_access.active()):
+            return None
+        exe = ui_access.variant_path(True)
+        return exe if os.path.isfile(exe) else None
+    except Exception:
+        return None
+
+
+def _app_setting(key):
+    """An app-wide setting as lower-case text; "" for unset or "auto"."""
+    try:
+        v = str(ConfigManager()._read_app_setting(key, "auto")).strip()
+    except Exception:
+        return ""
+    return "" if v.lower() == "auto" else v
 
 
 class OverlayClient:
@@ -69,14 +92,15 @@ class OverlayClient:
             cls._inst = OverlayClient()
         return cls._inst
 
-    # NOTE on the "all overlays vanish after idle" bug: the cause is the
-    # render path dying INSIDE the (possibly brand-new) process — real-
-    # machine logs showed commands arriving and isVisible()==True on
-    # freshly spawned processes while nothing reached the screen, so
-    # process respawning (tried first) cannot fix it. The overlay process
-    # now verifies PRESENTED frames after every show and rebuilds its own
-    # window / falls back to software rendering when rendering is dead
-    # (see overlay_main._check_rendered). No keepalive/respawn here.
+    # Two versions of the overlay (overlay_entry.py): the light one, drawn
+    # without the GPU, and the older Qt Quick one. The light one is used
+    # unless the app setting "overlay_backend" names a graphics API, or
+    # until it proves unable to work here.
+    LIGHT_DEATHS = 3                # within LIGHT_DEATHS_S: give it up
+    LIGHT_DEATHS_S = 300.0
+    CANNOT_START = 76               # light_overlay.CANNOT_START
+    SHELL_TRIES = 2
+    FRONT_RETRY_S = 60.0
     # Writes go through ONE daemon writer thread. A pipe write blocks
     # when the overlay stops draining its stdin (hung render loop, dead
     # reader) and the Windows pipe buffer fills — with an inline write
@@ -112,7 +136,15 @@ class OverlayClient:
         # stall watchdog kills an overlay that stops accepting commands.
         self._writing_since = None
         self._watchdog = None
-        self._spawned_at = 0.0          # monotonic time of the last Popen
+        self._spawned_at = 0.0          # monotonic time of the last start
+        self._light = False             # the current process is a light one
+        self._light_deaths = []         # when light ones have died
+        self._light_broken = False      # not again until the app restarts
+        self._shell_fails = 0
+        self._front = False             # the current one was started so that
+                                        # it lies before on-screen keyboards
+        self._front_retry = True        # see _to_front()
+        self._next = None
 
     def _start_writer(self):
         # Locked: send() is called from several threads, and is_alive() is
@@ -143,6 +175,7 @@ class OverlayClient:
                 # on the user's next gesture - which would then pay the
                 # 2-3 s cold start or, worse, open into a dead window.
                 self._revive_if_dead()
+                self._to_front()
                 continue
             if self._revive_if_dead():
                 # The replay already carries this message's effect (send()
@@ -200,6 +233,38 @@ class OverlayClient:
             logger.info("overlay: restored the open %s on the new process",
                         replay[0].get("mode", "ring"))
         return True
+
+    def _to_front(self):
+        """Called while idle. The start in front of the on-screen keyboards
+        can fail once, on a PC still busy after sign-in say, and that would
+        leave the overlay behind them until the app is restarted. Try once
+        more, with the present overlay still at work, and change over when
+        the new one is ready and nothing is on screen."""
+        p = self._next
+        if p is None:
+            if (self._front_retry and self._light and not self._front
+                    and self._shell_fails and time.monotonic()
+                    - self._spawned_at > self.FRONT_RETRY_S):
+                self._front_retry = False
+
+                def work():
+                    self._next = self._start_in_front()
+                threading.Thread(target=work, name="OverlayToFront",
+                                 daemon=True).start()
+            return
+        if self._replay_open is not None:
+            return                      # in use
+        with self._lock:
+            self._next, old = None, p
+            if (not self._shutdown and not self._light_broken
+                    and p.poll() is None):
+                old, self.proc = self.proc, p
+                self._light = self._front = True
+                self._spawned_at = time.monotonic()
+                logger.info("overlay changed over (pid=%s, light, in front "
+                            "of on-screen keyboards)", p.pid)
+        if old is not None:
+            self._kill(old, "no longer needed")
 
     def _write(self, msg):
         p = self.proc
@@ -271,52 +336,82 @@ class OverlayClient:
             if self.proc is not None and self.proc.poll() is None:
                 return True
             dead = self.proc is not None    # had a process that has now died
+            if dead and self._light:
+                self._light_died(self.proc.returncode)
             try:
-                cmd, cwd = _overlay_command()
-                # Capture the overlay subprocess's stderr to a file so
-                # crashes (which would otherwise be silent and look like
-                # "launch failed") are visible.
-                errp = os.path.join(os.environ.get("TEMP", "."),
-                                    "GazeFace_overlay_stderr.log")
-                # GPU to draw on: app setting "overlay_gpu" ("auto", an
-                # adapter index, or part of its name, e.g. "610M"); see
-                # overlay_main._pick_gpu.
-                env = dict(os.environ)
-                try:
-                    from src.config_manager import ConfigManager
-                    gpu = ConfigManager()._read_app_setting(
-                        "overlay_gpu", "auto")
-                except Exception:
-                    gpu = "auto"
-                if str(gpu).strip().lower() not in ("", "auto"):
-                    env["GAZEFACE_OVERLAY_GPU"] = str(gpu).strip()
-                else:
-                    env.pop("GAZEFACE_OVERLAY_GPU", None)
-                # Graphics API: app setting "overlay_backend" ("auto",
-                # "d3d12", "d3d11"); see overlay_main._pick_rhi.
-                try:
-                    from src.config_manager import ConfigManager
-                    rhi = ConfigManager()._read_app_setting(
-                        "overlay_backend", "auto")
-                except Exception:
-                    rhi = "auto"
-                if str(rhi).strip().lower() not in ("", "auto"):
-                    env["GAZEFACE_OVERLAY_RHI"] = str(rhi).strip().lower()
-                else:
-                    env.pop("GAZEFACE_OVERLAY_RHI", None)
-                self.proc = subprocess.Popen(
-                    cmd, cwd=cwd, env=env, stdin=subprocess.PIPE,
-                    stdout=subprocess.DEVNULL,
-                    stderr=open(errp, "ab", buffering=0))
+                # Set before: the start through the shell takes a second,
+                # and _stall_watch goes by it.
                 self._spawned_at = time.monotonic()
-                logger.info("overlay %s (pid=%s)",
+                self.proc, how = self._spawn()
+                logger.info("overlay %s (pid=%s, %s)",
                             "RESPAWNED after death" if dead else "spawned",
-                            self.proc.pid)
+                            self.proc.pid, how)
                 return True
             except Exception as e:
                 logger.error("overlay spawn failed: %s", e)
                 self.proc = None
                 return False
+
+    def _light_died(self, code):
+        now = time.monotonic()
+        self._light_deaths = [t for t in self._light_deaths
+                              if now - t < self.LIGHT_DEATHS_S] + [now]
+        if (code == self.CANNOT_START
+                or len(self._light_deaths) >= self.LIGHT_DEATHS):
+            self._light_broken = True
+            logger.error("the light overlay does not work here (exit code "
+                         "%s) - using the Qt Quick one from now on", code)
+
+    def _spawn(self):
+        """Start an overlay process: (process, how it was started)."""
+        backend = _app_setting("overlay_backend").lower()
+        self._light = backend in ("", "light") and not self._light_broken
+        p = self._start_in_front() if self._light else None
+        self._front = p is not None
+        if p is not None:
+            return p, "light, in front of on-screen keyboards"
+        if self._shell_fails:
+            self._start_writer()        # for _to_front()
+        cmd, cwd = _overlay_command()
+        env = dict(os.environ)
+        env.pop("GAZEFACE_OVERLAY_GPU", None)
+        env.pop("GAZEFACE_OVERLAY_RHI", None)
+        if not self._light:
+            from src.gui.qt_overlay.overlay_entry import QML_ARG
+            cmd.append(QML_ARG)
+            # GPU to draw on: app setting "overlay_gpu" ("auto", an
+            # adapter index, or part of its name, e.g. "610M"); see
+            # overlay_main._pick_gpu.
+            gpu = _app_setting("overlay_gpu")
+            if gpu:
+                env["GAZEFACE_OVERLAY_GPU"] = gpu
+            # Graphics API: "overlay_backend" as "d3d12", "d3d11" ...; see
+            # overlay_main._pick_rhi. "qml" leaves the choice to it.
+            if backend not in ("", "light", "qml"):
+                env["GAZEFACE_OVERLAY_RHI"] = backend
+        # Capture the overlay subprocess's stderr to a file so crashes
+        # (which would otherwise be silent and look like "launch failed")
+        # are visible.
+        errp = os.path.join(os.environ.get("TEMP", "."),
+                            "GazeFace_overlay_stderr.log")
+        with open(errp, "ab", buffering=0) as err:
+            p = subprocess.Popen(cmd, cwd=cwd, env=env,
+                                 stdin=subprocess.PIPE,
+                                 stdout=subprocess.DEVNULL, stderr=err)
+        return p, "light" if self._light else "Qt Quick"
+
+    def _start_in_front(self):
+        """A light overlay that lies in front of on-screen keyboards, or
+        None if that is not possible or fails."""
+        exe = _front_exe() if self._shell_fails < self.SHELL_TRIES else None
+        if not exe:
+            return None
+        from src.gui.qt_overlay import overlay_process
+        p = overlay_process.start(exe, ["--qt-overlay"],
+                                  os.path.dirname(exe))
+        if p is None:
+            self._shell_fails += 1
+        return p
 
     def send(self, msg):
         """Queue a command for the overlay. Never blocks the caller."""
@@ -355,12 +450,12 @@ class OverlayClient:
     def recycle(self):
         """Kill the overlay process and start a fresh one.
 
-        The Qt Quick scene graph, its acrylic/shadow effects and the
-        driver-side allocations behind them all live in that process, and
-        they grow over a long session — restarting the whole app was the
-        only thing that gave the memory back. Replacing just this process
-        gives the same reset without touching the user's session: the
-        camera, calibration and bindings all live in the main process.
+        What is on the graphics card may be lost over sleep or with the
+        display off, without an error, and in the Qt Quick version the
+        scene graph and the driver-side allocations behind it grow over a
+        long session. Replacing just this process sets all of that right
+        without touching the user's session: the camera, calibration and
+        bindings all live in the main process.
 
         Caller decides WHEN (see the recycler in run_app): this must only
         happen while no gaze tool is on screen.
@@ -409,6 +504,9 @@ class OverlayClient:
             # outlives the app.
             self._shutdown = True
             self.proc = None
+            p, self._next = self._next, None
+        if p is not None:
+            self._kill(p, "the app ends")
 
 
 def _abs_icon(p):
@@ -518,6 +616,11 @@ class QtGazeGrid:
             "cmd": "cells", "rows": self.rows, "cols": self.cols,
             "cells": self._cells_payload(), "sel": 0})
         self.note_action()
+
+    def has_selection(self) -> bool:
+        """Has the gaze picked a cell yet? current_cell() answers (0, 0)
+        before that - fine to confirm, not to close or delete."""
+        return self._sel.cur is not None
 
     def current_cell(self):
         # Default to (0,0) for a gesture-confirm before any dwell commit.

@@ -215,6 +215,20 @@ def force_top(hwnd):
 
 
 DWMWA_CLOAK = 13
+DWMWA_CLOAKED = 14
+
+
+def is_cloaked(hwnd):
+    """Is the window cloaked, by its own program or by Windows (one on
+    another virtual desktop, say)? IsWindowVisible() is true for it, but
+    nobody sees it."""
+    v = ctypes.c_int(0)
+    try:
+        return (ctypes.windll.dwmapi.DwmGetWindowAttribute(
+            wintypes.HWND(int(hwnd)), DWMWA_CLOAKED, ctypes.byref(v),
+            ctypes.sizeof(v)) == 0 and v.value != 0)
+    except Exception:
+        return False
 
 
 def set_cloak(hwnd, on):

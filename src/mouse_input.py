@@ -244,6 +244,15 @@ def drag_start(btn):
     btn = str(btn or "left").lower()
     if btn not in BUTTONS:
         btn = "left"
+    # Our OWN title bar must never be pressed: that starts Windows' modal
+    # move loop on the tk main thread, which is the thread that would later
+    # release the button. See src/window_drag.py.
+    # Asked BEFORE taking _lock: the question goes to the tk thread and
+    # waits for its answer, and that thread may itself be waiting for
+    # _lock (a click gesture releasing a drag) - from a macro or long-press
+    # thread that was a deadlock.
+    x, y = cursor_pos()
+    own = window_drag.own_caption_at(x, y, why=True)
     with _lock:
         prev = _held
         if prev is not None:
@@ -262,11 +271,7 @@ def drag_start(btn):
             # something anyone would ask a macro for.
             logger.info("drag %s released (drag command)", prev)
             return False
-        # Our OWN title bar must never be pressed: that starts Windows'
-        # modal move loop on the tk main thread, which is the thread that
-        # would later release the button. See src/window_drag.py.
-        x, y = cursor_pos()
-        if window_drag.begin(x, y):
+        if own and window_drag.begin(x, y, own):
             return True
         if _send(_DOWN[btn]):
             _held = btn

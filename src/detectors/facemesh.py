@@ -22,6 +22,7 @@ from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 
 import src.utils as utils
+from src import camera_zoom
 from src.config_manager import ConfigManager
 from src.singleton_meta import Singleton
 
@@ -193,6 +194,11 @@ class FaceMesh(metaclass=Singleton):
         # Stored from mp_callback so callers can read head pose without
         # re-running detection.
         self._latest_transform_matrix = None
+        # Enlarged view (src/camera_zoom.py): the part of the camera
+        # picture each submitted frame shows, by timestamp, and the head
+        # pose worked out for the whole picture.
+        self._windows = {}
+        self._geometry = None
         # Cross-thread rebuild request. The MediaPipe model must only be
         # closed/recreated on the same thread that calls detect_async
         # (the pipeline / tk main thread). Closing it from another
@@ -267,10 +273,36 @@ class FaceMesh(metaclass=Singleton):
         self.smooth_kernel = utils.calc_smooth_kernel(
             SHAPE_SMOOTH)
 
-    def calc_track_loc(self, mp_result, use_transformation_matrix=False):
+    def _whole_picture(self, mp_result, window):
+        """(face points, head matrix) of a result as they are in the whole
+        camera picture - (None, None) if the face is cut off by the edge of
+        the window. window None: the frame was the whole picture."""
+        points = mp_result.face_landmarks[0]
+        matrix = (mp_result.facial_transformation_matrixes[0]
+                  if mp_result.facial_transformation_matrixes else None)
+        if window is None:
+            return points, matrix
+        points = camera_zoom.Points(points, window)
+        if not camera_zoom.viewer.seen(points.box(), window):
+            return None, None
+        if window != camera_zoom.WHOLE and self._geometry is not False:
+            try:
+                if self._geometry is None:
+                    from src.face_geometry import Geometry
+                    self._geometry = Geometry(MP_TASK_FILE)
+                matrix = self._geometry.matrix(
+                    points.array, ConfigManager().config["fix_width"]
+                    / ConfigManager().config["fix_height"])
+            except Exception as e:
+                # MediaPipe's own then: made for the window, a bit off.
+                logger.error("head pose for the enlarged view: %s", e)
+                self._geometry = False
+        return points, matrix
+
+    def calc_track_loc(self, landmarks, matrix,
+                       use_transformation_matrix=False):
         screen_w = ConfigManager().config["fix_width"]
         screen_h = ConfigManager().config["fix_height"]
-        landmarks = mp_result.face_landmarks[0]
 
         # Note: gaze tracking no longer overrides track_loc here. The gaze
         # path is owned end-to-end by MouseController (it reads raw gaze
@@ -280,7 +312,7 @@ class FaceMesh(metaclass=Singleton):
         # head-mode path and as a fallback.
 
         if use_transformation_matrix:
-            M = mp_result.facial_transformation_matrixes[0]
+            M = matrix
             U, _, V = np.linalg.svd(M[:3, :3])
             R = U @ V
 
@@ -382,8 +414,19 @@ class FaceMesh(metaclass=Singleton):
             logger.info("Face tracking ready: first result %.1f s after "
                         "start", now - self.started_mono)
         self.last_result_mono = now
+        window = self._windows.pop(timestamp_ms, None)
+        for t in [t for t in list(self._windows) if t < timestamp_ms]:
+            self._windows.pop(t, None)      # frames MediaPipe skipped
+        points = matrix = None
         try:
             if len(mp_result.face_landmarks) >= 1:
+                points, matrix = self._whole_picture(mp_result, window)
+            elif window is not None:
+                camera_zoom.viewer.nothing()
+        except Exception as e:
+            logger.error("face points not read: %s", e, exc_info=e)
+        try:
+            if points is not None:
                 if not self.last_face_mono or (
                         now - self.last_face_mono > NO_FACE_FIRST_RECOVER_S):
                     logger.info("Face found (%s)", self._frame_stats())
@@ -402,27 +445,22 @@ class FaceMesh(metaclass=Singleton):
         # raise on an empty facial_transformation_matrixes list or an
         # out-of-range tracking_vert_idxs from a hand-edited config.
         try:
-            if len(mp_result.face_landmarks) >= 1 and len(
-                    mp_result.face_blendshapes) >= 1:
-                self.mp_landmarks = mp_result.face_landmarks[0]
+            if points is not None and len(mp_result.face_blendshapes) >= 1:
+                self.mp_landmarks = points
                 # Light on the face (src/light_watch.py).
                 try:
                     from src import light_watch
                     light_watch.measure(output_image.numpy_view(),
-                                        self.mp_landmarks)
+                                        mp_result.face_landmarks[0])
                 except Exception:
                     pass
                 # Cache the head transformation matrix so get_head_pose()
                 # can read it without re-running detection.
-                try:
-                    if mp_result.facial_transformation_matrixes:
-                        self._latest_transform_matrix = (
-                            mp_result.facial_transformation_matrixes[0])
-                except Exception:
-                    self._latest_transform_matrix = None
+                if matrix is not None:
+                    self._latest_transform_matrix = matrix
                 # Point for moving pointer
                 self.track_loc = self.calc_track_loc(
-                    mp_result,
+                    points, matrix,
                     use_transformation_matrix=ConfigManager(
                     ).config["use_transformation_matrix"])
                 self.blendshapes_buffer = np.roll(self.blendshapes_buffer,
@@ -443,7 +481,9 @@ class FaceMesh(metaclass=Singleton):
             self.mp_landmarks = None
             self.track_loc = None
 
-    def detect_frame(self, frame_np: npt.ArrayLike):
+    def detect_frame(self, frame_np: npt.ArrayLike, window=None):
+        """window: the part of the camera picture this frame shows
+        (CameraManager.get_shot)."""
 
         # Service a cross-thread rebuild request here, on the pipeline
         # thread, so we never close the model out from under an
@@ -482,6 +522,8 @@ class FaceMesh(metaclass=Singleton):
         except Exception:
             pass
         frame_mp = mp.Image(image_format=mp.ImageFormat.SRGB, data=frame_np)
+        if window is not None:
+            self._windows[t_ms] = window
         self.model.detect_async(frame_mp, t_ms)
         self.latest_time_ms = t_ms
 

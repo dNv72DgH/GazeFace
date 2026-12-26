@@ -246,6 +246,7 @@ The menu on the left has Home, Cursor, Mouse, Keyboard, Extensions, Bookmarks an
 ### Home
 
 - **Select a camera** — choose the webcam and check its image.
+  - **Zoom (x)** (1.0 = not enlarged, the default; up to 4.0) — when your face is small in the image, the part around it is enlarged before the face is detected. Click or drag in the image to choose the place. Saved per camera. Calibrate your gaze again after changing it.
 - **Profiles** — sets of settings for different people or situations, switched with a click. "Manage profiles" adds, renames and deletes them. Bindings, speeds, sensitivities and so on are saved per profile.
 
 ### Cursor (head tracking)
@@ -274,7 +275,7 @@ Functions you can bind:
 
 Action options (set for each click):
 
-- **Long-press mode** (off by default) — while the gesture is kept on, the function to run changes at a set interval, so one gesture can be used for several functions. The name of the function is shown beside the pointer; turning the gesture off runs the one shown. It works with external switches (shortcut keys) too. "Settings" has:
+- **Long-press mode** (off by default) — while the gesture is kept on, the function to run changes at a set interval. Much like a long press on a smartphone, this lets you give one gesture several functions and choose between them. The name of the function is shown beside the pointer; turning the gesture off runs the one shown. It works with external switches (shortcut keys) too. "Settings" has:
   - **Use with real devices such as a mouse too** (off by default) — also uses long-press mode for buttons you press by hand on a mouse and the like.
   - **Function switching interval (ms)** — how long until the next function (default 1000).
   - **First click** — **When turned on**: one click is sent the moment the gesture turns on, then the functions start changing. **When turned off**: the click is sent when the gesture turns off, so there are no extra clicks.

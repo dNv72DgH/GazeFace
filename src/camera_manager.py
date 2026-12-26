@@ -26,14 +26,17 @@ from PIL import Image
 
 import src.utils as utils
 from src import app_status
+from src import camera_zoom
 from src import desktop_guard
 from src import light_watch
 from src import restart
 from src.config_manager import ConfigManager
 from src.controllers import MouseController
+from src.picture_check import PictureCheck
 from src.singleton_meta import Singleton
 
 MAX_SEARCH_CAMS = 5
+VIEW_SIZE = (320, 240)      # CameraManager.get_view: the Home page's preview
 
 logger = logging.getLogger("CameraManager")
 
@@ -71,8 +74,13 @@ class CameraManager(metaclass=Singleton):
                        cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGB)
 
         # Use dict for pass as reference
+        # "shot": the picture for the detector and the part of the camera
+        # picture it shows (one entry, so the two always belong together);
+        # "view": the whole picture, small, while the view is enlarged.
         self.frame_buffers = {
             "raw": self.placeholder_im,
+            "shot": (self.placeholder_im, None),
+            "view": None,
             "debug": self.placeholder_im
         }
         self.is_active = False
@@ -105,12 +113,32 @@ class CameraManager(metaclass=Singleton):
     def pick_camera(self, camera_id: int) -> None:
         logger.info(f"Swapping to camera id: {camera_id}")
         # Assign to ref
+        self.frame_buffers["shot"] = (self.placeholder_im, None)
+        self.frame_buffers["view"] = None
         self.frame_buffers["raw"] = self.placeholder_im
         self.frame_buffers["debug"] = self.placeholder_im
         self.thread_cameras.pick_camera(camera_id)
 
     def get_raw_frame(self):
         return self.frame_buffers["raw"].copy()
+
+    def get_shot(self):
+        """(picture for the detector, the part of the camera picture it
+        shows - None: all of it, the view is not enlarged). See
+        src/camera_zoom.py."""
+        img, window = self.frame_buffers["shot"]
+        return img.copy(), window
+
+    def get_view(self):
+        """The whole camera picture, also while the view is enlarged
+        (VIEW_SIZE then; asking keeps it coming for a second). None: not
+        there yet."""
+        img, window = self.frame_buffers["shot"]
+        if window is None:
+            return img
+        if self.thread_cameras is not None:
+            self.thread_cameras.view_until = time.monotonic() + 1.0
+        return self.frame_buffers["view"]
 
     def get_debug_frame(self):
         return self.frame_buffers["debug"]
@@ -216,12 +244,22 @@ class ThreadCameras():
 
         self.assign_exe = Thread(target=utils.assign_caps_queue,
                                  args=(self.caps, self.assign_done,
-                                       MAX_SEARCH_CAMS),
+                                       MAX_SEARCH_CAMS,
+                                       self._configured_id()),
                                  daemon=True)
         self.assign_exe.start()
         # Decide what camera to use
         self.curr_id = None  #ConfigManager().config["camera_id"]
         logger.info(f"Found default camera_id {self.curr_id}")
+
+        # The whole picture is wanted until then (CameraManager.get_view).
+        self.view_until = 0.0
+        # Enlarged view: its setting as last looked at, since when, and
+        # whether the camera may still need another picture size for it.
+        self._zoom_version = camera_zoom.version()
+        self._zoom_since = 0.0
+        self._zoom_open = True
+        self._zoom_broken = False
 
         # Cross-thread reopen request flag (set by CameraManager.
         # request_reopen() / the watchdog). Serviced in the read loop.
@@ -317,6 +355,9 @@ class ThreadCameras():
                 self.caps[cam_id] = None
 
         self.curr_id = new_id
+        camera_zoom.viewer.reset()
+        self._zoom_since = 0.0
+        self._zoom_open = True
         if new_id == self.preferred_pending:
             self.preferred_pending = None
         # The detector keeps tracking state from the previous camera's
@@ -335,7 +376,7 @@ class ThreadCameras():
                     self.caps[cam_id].release()
                 self.caps[cam_id] = None
 
-    def reopen_current_camera(self) -> bool:
+    def reopen_current_camera(self, why="after signal loss") -> bool:
         """Release and reopen the current camera, in this (camera) thread.
         Recovers from a dropped USB connection / stalled driver without
         the cross-thread races that crash MediaPipe. Safe to call from
@@ -347,7 +388,7 @@ class ThreadCameras():
         cid = self.curr_id
         if cid is None:
             return False
-        logger.warning("Reopening camera %s after signal loss", cid)
+        logger.warning("Reopening camera %s %s", cid, why)
         try:
             if cid in self.caps and self.caps[cid] is not None:
                 old = self.caps[cid]
@@ -395,28 +436,42 @@ class ThreadCameras():
         The worker opens into a private tmp dict, so a worker that
         times out but completes LATER (zombie) can never clobber a
         capture that recovery/rescan has since installed — it writes
-        into the discarded tmp instead. A reaper thread releases any
-        such late-arriving capture so the handle doesn't leak."""
+        into the discarded tmp instead, and releases such a late-arriving
+        capture at once: held any longer, it would keep the next open
+        from getting the camera."""
+        if camera_zoom.large_wanted(cid):
+            timeout += self.LARGE_OPEN_EXTRA_S      # several sizes
         tmp = {}
-        done, ok = self._timed_call(
-            utils.reopen_camera_sync, timeout, tmp, cid)
-        if done and ok is True and tmp.get(cid) is not None:
-            self.caps[cid] = tmp[cid]
-            return True
+        lock = threading.Lock()
+        state = {}
 
-        def _reap():
-            # Give the zombie worker ample time to finish, then release
-            # whatever it produced (unless it somehow IS the live cap).
-            time.sleep(timeout + 30.0)
+        def _open():
+            ok = utils.reopen_camera_sync(tmp, cid)
+            with lock:
+                if "late" not in state:
+                    state["ok"] = ok
+                    return
             c = tmp.get(cid)
-            if c is not None and (self.caps is None
-                                  or self.caps.get(cid) is not c):
-                try:
-                    c.release()
-                except Exception:
-                    pass
-        Thread(target=_reap, daemon=True).start()
+            if c is not None:
+                logger.warning("Camera %s opened too late - released", cid)
+                self._safe_release(c)
+
+        self._timed_call(_open, timeout)
+        with lock:
+            if "ok" not in state:
+                state["late"] = True
+        cap = tmp.get(cid)
+        if state.get("ok") is True and cap is not None:
+            self.caps[cid] = cap
+            # Whatever size it runs at now: look once whether that is the
+            # one the enlarged view needs (_size_change_due).
+            self._zoom_since = time.time()
+            self._zoom_open = True
+            return True
         return False
+
+    # Added to the time an open may take while the enlarged view is on.
+    LARGE_OPEN_EXTRA_S = 8.0
 
     @staticmethod
     def _timed_call(fn, timeout, *args):
@@ -487,6 +542,7 @@ class ThreadCameras():
 
         if found is not None:
             self.curr_id = found
+            camera_zoom.viewer.reset()
             logger.info("Rescan found working camera %s", found)
             if found == preferred:
                 self.preferred_pending = None
@@ -605,6 +661,65 @@ class ThreadCameras():
         logger.info("Camera %s opens again - switching back to it", cid)
         self._do_pick(cid)
 
+    # The camera is opened again at the size the enlarged view needs once
+    # the rate has been left alone this long - and back at the usual size
+    # later, for someone who only switches it off to compare. Each reopen
+    # reconfigures the camera's USB endpoints (see NO_FACE_CAMERA_REOPEN_AT
+    # in src/detectors/facemesh.py), so none is made without need.
+    ZOOM_ON_AFTER_S = 0.8
+    ZOOM_OFF_AFTER_S = 10.0
+
+    def _size_change_due(self, now) -> bool:
+        """Camera thread only: does the enlarged view, as it is set now,
+        need the camera opened at another picture size? Asked after the
+        setting changed or the camera was opened. A camera that cannot do
+        it is not `wanted` at a larger size any more, so this ends."""
+        v = camera_zoom.version()
+        if v != self._zoom_version:
+            self._zoom_version = v
+            self._zoom_since = now
+            self._zoom_open = True
+        if not self._zoom_open:
+            return False
+        cap = self.caps.get(self.curr_id) if self.caps else None
+        if cap is None:
+            return False
+        large = getattr(cap, "large", None) is not None
+        want = camera_zoom.large.wanted(camera_zoom.camera())
+        if want == large:
+            self._zoom_open = False
+            return False
+        if now - self._zoom_since < (self.ZOOM_ON_AFTER_S if want
+                                     else self.ZOOM_OFF_AFTER_S):
+            return False
+        self._zoom_open = False
+        return True
+
+    def _shot(self, frame):
+        """(picture for the detector, the part of the camera picture it
+        shows): see src/camera_zoom.py. Trimmed to 4:3, resized to the
+        fixed size and mirrored."""
+        size = (ConfigManager().config["fix_width"],
+                ConfigManager().config["fix_height"])
+        if not self._zoom_broken:
+            try:
+                return camera_zoom.cut(frame, camera_zoom.viewer.step(),
+                                       *size)
+            except Exception as e:
+                # Never without a picture: the user would lose the PC.
+                logger.error("enlarged view failed, not used any more: %s",
+                             e, exc_info=e)
+                self._zoom_broken = True
+        return camera_zoom.cut(frame, None, *size)
+
+    def _large_trouble(self, why) -> bool:
+        """The camera needs recovering: if it runs at a larger size, count
+        that against it. True: it is not used at that size any more."""
+        cap = self.caps.get(self.curr_id) if self.caps else None
+        if getattr(cap, "large", None) is None:
+            return False
+        return camera_zoom.large.trouble(camera_zoom.camera(), why)
+
     def _abandon_cap(self, cid, cap, old_pool=None):
         """Give up on a capture whose read() is stuck. Drop our
         reference and release it on a throwaway daemon thread (release
@@ -681,6 +796,10 @@ class ThreadCameras():
         # for 8 minutes with the app none the wiser. Below this, recover
         # once; if the next window is still starved, restart.
         LOW_FPS = 5.0
+        # With a larger picture (enlarged view): a rate this low makes the
+        # pointer stutter, the usual size is better then (in the dark some
+        # cameras expose the large picture longer). Two windows in a row.
+        LARGE_LOW_FPS = 15.0
         # How often to test for the low-fps starve. Kept far shorter than
         # the 60 s heartbeat: a camera that quietly drops to 1 fps is
         # "working" to every other probe (frames arrive, each differs),
@@ -721,7 +840,11 @@ class ThreadCameras():
         low_fps_strikes = 0         # consecutive starved fps windows
         slow_reads = 0              # consecutive over-long reads
         read_timeouts = 0           # consecutive read timeouts
+        large_slow = 0              # consecutive slow windows while large
         fps_frames = 0              # successful reads in the current window
+        check = PictureCheck()      # pictures that arrived damaged,
+        damaged = 0                 # ... since the last heartbeat
+        fps_damaged = 0             # ... in the current window
         fps_since = time.time()
 
         def note_failure(now):
@@ -763,6 +886,7 @@ class ThreadCameras():
             # fps window catches up. Cleared by the successful reopen
             # below.
             app_status.set_error("Camera error", "Recovering")
+            self._large_trouble("camera recovery")
             failed_recovers += 1
             if failed_recovers >= RECOVERS_BEFORE_RESCAN:
                 ok = bool(self.rescan_and_pick())
@@ -832,7 +956,7 @@ class ThreadCameras():
                             "suspend, restarting frame-rate windows",
                             wall - loop_wall)
                 self.last_frame_unix_ts = wall
-                fps_since, fps_frames = wall, 0
+                fps_since, fps_frames, fps_damaged = wall, 0, 0
                 last_hb_ts, frames_since_hb = wall, 0
                 consecutive_fail = slow_reads = read_timeouts = 0
                 low_fps_strikes = 0
@@ -850,7 +974,7 @@ class ThreadCameras():
                     self._open_sync_guarded(self.curr_id, 8.0)
                 now = time.time()
                 self.last_frame_unix_ts = now
-                fps_since, fps_frames = now, 0
+                fps_since, fps_frames, fps_damaged = now, 0, 0
                 consecutive_fail = slow_reads = read_timeouts = 0
                 low_fps_strikes = 0
                 fail_times.clear()
@@ -888,6 +1012,17 @@ class ThreadCameras():
 
             now = time.time()
 
+            if self._size_change_due(now):
+                self.reopen_current_camera(
+                    "for the enlarged view" if camera_zoom.is_on()
+                    else "at its usual size: view not enlarged")
+                now = time.time()
+                self.last_frame_unix_ts = now
+                fps_since, fps_frames, fps_damaged = now, 0, 0
+                last_recover_ts = 0.0       # it may be needed right away
+                # The watchdog may have missed the picture meanwhile.
+                self.reopen_requested = False
+
             try:
                 self.finish_preferred_probe()
             except Exception as e:
@@ -908,11 +1043,16 @@ class ThreadCameras():
             if now - last_hb_ts >= HEARTBEAT_S:
                 age = (now - self.last_frame_unix_ts
                        if self.last_frame_unix_ts > 0 else -1.0)
+                cap = self.caps.get(self.curr_id) if self.caps else None
                 logger.info(
                     "read_camera_loop heartbeat: alive, cam=%s, "
-                    "frames_last_%.0fs=%d, last_frame_age=%.1fs",
-                    self.curr_id, HEARTBEAT_S, frames_since_hb, age)
-                frames_since_hb = 0
+                    "frames_last_%.0fs=%d (%d damaged), "
+                    "last_frame_age=%.1fs, view %.1fx of %s",
+                    self.curr_id, HEARTBEAT_S, frames_since_hb, damaged, age,
+                    camera_zoom.get()[0],
+                    "%dx%d" % cap.large if getattr(cap, "large", None)
+                    else "the usual picture")
+                frames_since_hb = damaged = 0
                 last_hb_ts = now
 
             # Starvation check on its OWN short window, so the status flips
@@ -980,6 +1120,20 @@ class ThreadCameras():
                     if low_fps_strikes:
                         app_status.clear_error()
                     low_fps_strikes = 0
+                cap = self.caps.get(self.curr_id) if self.caps else None
+                fps -= fps_damaged / dur        # the pictures of use
+                fps_damaged = 0
+                large_slow = (large_slow + 1 if fps < LARGE_LOW_FPS
+                              and getattr(cap, "large", None) else 0)
+                if large_slow >= 2:
+                    large_slow = 0
+                    key = camera_zoom.camera()
+                    camera_zoom.large.end(key, "slow")
+                    self.reopen_current_camera(
+                        "at its usual size: only %.1f fps with the larger "
+                        "picture" % fps)
+                    now = time.time()
+                    self.last_frame_unix_ts = now
                 fps_frames = 0
                 fps_since = now
 
@@ -1103,15 +1257,16 @@ class ThreadCameras():
                         slow_reads, SLOW_READ_S,
                         self.last_frame_unix_ts - read_start)
                     slow_reads = 0
-                    # Flip the status immediately (the point of this
-                    # detector), then recover. Left cooldown-gated on
+                    # do_recover() shows "Recovering" itself when it acts.
+                    # Not set here: inside its cooldown nothing would run,
+                    # and nothing would take the error down again. Left
+                    # cooldown-gated on
                     # purpose: at onset no other path has fired so the
                     # cooldown is clear and this acts at once, but if a
                     # reopen just happened and the camera is still
                     # crawling, do_recover() no-ops here and the 8 s fps
                     # window handles the restart escalation — no reopen
                     # thrash every few frames.
-                    app_status.set_error("Camera error", "Recovering")
                     do_recover()
             else:
                 slow_reads = 0
@@ -1119,23 +1274,25 @@ class ThreadCameras():
             # Exposure kept steady (src/light_watch.py).
             light_watch.tick(cap)
 
-            frame.flags.writeable = False
-            h, w, _ = frame.shape
+            # A picture that arrived damaged is not used: the last one
+            # stays (src/picture_check.py). Seen with the larger picture
+            # only, so nothing changes at the usual size.
+            if (getattr(cap, "large", None) is not None
+                    and check.damaged(frame)):
+                damaged += 1
+                fps_damaged += 1
+                continue
 
-            # Trim image
-            if h != ConfigManager().config["fix_height"] or w != ConfigManager(
-            ).config["fix_width"]:
-                target_width = int(h * 4 / 3)
-                if w > target_width:
-                    trim_width = w - target_width
-                    trim_left = trim_width // 2
-                    trim_right = trim_width - trim_left
-                    frame = frame[:, trim_left:-trim_right, :]
-                frame = cv2.resize(frame,
-                                   (ConfigManager().config["fix_width"],
-                                    ConfigManager().config["fix_height"]))
-            frame = cv2.flip(frame, 1)
-            self.frame_buffers["raw"] = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            frame.flags.writeable = False
+
+            img, window = self._shot(frame)
+            view = None
+            if window is not None and time.monotonic() < self.view_until:
+                view = camera_zoom.cut(frame, camera_zoom.WHOLE,
+                                       *VIEW_SIZE)[0]
+            self.frame_buffers["view"] = view
+            self.frame_buffers["shot"] = (img, window)
+            self.frame_buffers["raw"] = img
 
         return
 

@@ -25,10 +25,14 @@ itself repeatedly in a short window (i.e. it comes up, breaks, restarts,
 comes up, breaks...), that pattern points at config the app cannot
 survive reading — restore_next_candidate() walks the backups newest
 first, and finally falls back to the factory template.
+
+Before that, every start checks that the settings files can be read at all
+and puts back only those that cannot (repair_unreadable).
 """
 
 import json
 import logging
+import os
 import shutil
 import time
 from pathlib import Path
@@ -119,6 +123,77 @@ def clear_tried():
             p.unlink()
     except Exception:
         pass
+
+
+_PROFILE_FILES = ("cursor.json", "mouse_bindings.json",
+                  "keyboard_bindings.json")
+_NOT_PROFILES = ("launcher_icons", "backups")
+
+
+def _state(p: Path) -> str:
+    """"ok", "missing", "broken" (not a JSON object), or "unknown" (could
+    not be opened: says nothing about the content)."""
+    try:
+        data = p.read_bytes()
+    except FileNotFoundError:
+        return "missing"
+    except OSError:
+        return "unknown"
+    try:
+        return "ok" if isinstance(json.loads(data), dict) else "broken"
+    except ValueError:
+        return "broken"
+
+
+def repair_unreadable() -> list:
+    """Put back the settings files that cannot be read, each from the
+    newest backup in which it can (else from the factory template), and
+    leave every other file alone. Returns what was put back.
+
+    Runs at start-up, before the settings are read. A file cut short by a
+    power failure used to end every start: the profile did not load, the
+    crash sentinel started the app again, and after a few rounds it gave
+    up, leaving no app at all. The broken copy stays beside the new one
+    as <name>.broken.
+    """
+    cfg = paths.configs_dir()
+    done = []
+    try:
+        if not cfg.is_dir():
+            return done
+        rels = ["default.json"]
+        if (cfg / "extensions.json").exists():
+            rels.append("extensions.json")
+        for d in sorted(cfg.iterdir()):
+            if (d.is_dir() and d.name.lower() not in _NOT_PROFILES
+                    and any(d.glob("*.json"))):
+                rels += ["%s/%s" % (d.name, f) for f in _PROFILE_FILES]
+        bad = [r for r in rels if _state(cfg / r) in ("missing", "broken")]
+        if bad:
+            time.sleep(0.3)         # not one caught while being written
+            bad = [r for r in bad
+                   if _state(cfg / r) in ("missing", "broken")]
+        for rel in bad:
+            live = cfg / rel
+            tpl = paths.bundled_configs_dir()
+            sources = [b / rel for b in list_backups()]
+            sources += [tpl / rel, tpl / "default" / live.name]
+            src = next((s for s in sources if _state(s) == "ok"), None)
+            if src is None:
+                logger.error("Settings file %s cannot be read and no copy "
+                             "of it was found", rel)
+                continue
+            if live.exists():
+                shutil.copyfile(live, str(live) + ".broken")
+            tmp = Path(str(live) + ".tmp")
+            shutil.copyfile(src, tmp)
+            os.replace(tmp, live)
+            logger.warning("Settings file %s could not be read - put back "
+                           "from %s", rel, src.parent)
+            done.append(rel)
+    except Exception as e:
+        logger.error("settings repair failed: %s", e, exc_info=e)
+    return done
 
 
 def _swap_in(src: Path) -> bool:

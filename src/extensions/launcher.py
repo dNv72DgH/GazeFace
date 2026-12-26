@@ -123,16 +123,20 @@ def _user32():
 
 
 def _process_has_visible_window(pid):
-    """True if process `pid` owns a visible top-level window."""
+    """True if process `pid` has a top-level window on the screen. (The
+    overlay keeps its finished pictures in windows that are "visible" to
+    Windows but cloaked, all the time.)"""
     import ctypes
     from ctypes import wintypes
+    from src.gui.qt_overlay.win_effects import is_cloaked
     u = _user32()
     found = []
 
     def cb(hwnd, _lp):
         owner = wintypes.DWORD()
         u.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
-        if owner.value == pid and u.IsWindowVisible(hwnd):
+        if (owner.value == pid and u.IsWindowVisible(hwnd)
+                and not is_cloaked(hwnd)):
             found.append(hwnd)
             return False                 # stop enumerating
         return True
@@ -425,6 +429,10 @@ class Launcher:
         return int((time.time() - t0) * 1000), visible
 
     def _execute(self, item, release_after=False):
+        from src import lite_mode
+        if lite_mode.ACTIVE:
+            logger.warning("launcher item refused (lite mode)")
+            return
         # Wait for the overlay grid to actually leave the screen before we
         # drive input into the real app.
         waited, still = self._wait_overlay_gone()
@@ -466,6 +474,11 @@ class Launcher:
             self._root.after(0, cb)
 
     def _send_macro(self, item):
+        from src import lite_mode
+        if lite_mode.ACTIVE:
+            # A macro can open files; as SYSTEM that must never happen.
+            logger.warning("macro refused (lite mode)")
+            return
         steps = item.get("steps")
         if not steps:
             ks = item.get("keys")          # legacy single-combo

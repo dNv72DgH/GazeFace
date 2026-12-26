@@ -26,6 +26,7 @@ import numpy.typing as npt
 import pyautogui
 
 import src.utils as utils
+from src import camera_zoom
 from src.accel_graph import SigmoidAccel
 from src.config_manager import ConfigManager
 from src.detectors.facemesh import FaceMesh
@@ -38,6 +39,8 @@ pyautogui.FAILSAFE = False
 
 # Max buffer number for apply smoothing.
 N_BUFFER = 100
+# Wheel rotation mode: head position older than this = no face in view.
+WHEEL_TRACK_STALE_S = 0.5
 # Gaze move speed cap (px/s); same as the option slider's maximum.
 GAZE_MOVE_SPEED_MAX = 400.0
 
@@ -383,6 +386,8 @@ class MouseController(metaclass=Singleton):
         self.prev_x = 0
         self.prev_y = 0
         self.curr_track_loc = None
+        self._track_ts = 0.0        # time.monotonic() of the last act()
+        self._face_jumps = 0        # camera_zoom.viewer.jumps, as seen
         self.smooth_kernel = None
         self.delay_count = 0
         self.top_count = 0
@@ -424,6 +429,9 @@ class MouseController(metaclass=Singleton):
         # the move. Owned by a GazeMoveSession.
         self._gaze_move_active = False
         self._gaze_move_session = None
+        # When the jump began that the gaze move goes on from (monotonic
+        # time), None for one started by itself.
+        self._gaze_move_jump_at = None
         # True while a gaze grid (launcher / clipboard / task switcher /
         # keyboard) is open — freezes head/gaze cursor like gaze move.
         self._gaze_grid_active = False
@@ -505,7 +513,18 @@ class MouseController(metaclass=Singleton):
         return vel_x, vel_y
 
     def act(self, track_loc: npt.ArrayLike):
+        n = camera_zoom.viewer.jumps
+        if n != self._face_jumps:
+            # Enlarged view: this is the face of somebody else, or mine
+            # again after somebody else's. The way from one to the other is
+            # no head movement: go on from rest.
+            self._face_jumps = n
+            self.delay_count = 0
+            self.prev_x = 0
+            self.prev_y = 0
+            self.buffer = np.zeros([N_BUFFER, 2])
         self.curr_track_loc = track_loc
+        self._track_ts = time.monotonic()
 
     def main_loop(self) -> None:
         """ Separate thread for mouse controller. Dispatches by
@@ -784,15 +803,18 @@ class MouseController(metaclass=Singleton):
     def is_gaze_move_active(self) -> bool:
         return self._gaze_move_active
 
-    def gaze_move_arrows_showing(self) -> bool:
-        """A gaze move is showing its arrows (choosing the direction)."""
+    def gaze_move_arrows(self):
+        """While a gaze move shows its arrows (the direction is being
+        chosen): when the jump began that it goes on from (None without
+        one), and when they came up (monotonic time). Else None."""
         s = self._gaze_move_session
         if not self._gaze_move_active or s is None:
-            return False
+            return None
         try:
-            return bool(s.arrows_showing())
+            return ((self._gaze_move_jump_at, s.arrows_at)
+                    if s.arrows_showing() else None)
         except Exception:
-            return False
+            return None
 
     # ------------------------------------------------------------------ #
     # Wheel rotation mode (src/wheel_mode.py)
@@ -862,9 +884,14 @@ class MouseController(metaclass=Singleton):
         st = self._wheel_state
         kind = st["kind"] if st is not None else None
         loc = self.curr_track_loc
-        # Paused for anything that owns the screen or the pointer, and
-        # while a gesture is being made (the face moves with it).
-        if (st is None or loc is None or self._jump_locked
+        # Paused for anything that owns the screen or the pointer, while a
+        # gesture is being made (the face moves with it), and with no face
+        # in view: act() is not called then, and the last position would
+        # go on turning the wheel for as long as the face is away.
+        no_face = time.monotonic() - self._track_ts > WHEEL_TRACK_STALE_S
+        if no_face and st is not None:
+            st["hist"].clear()
+        if (st is None or loc is None or no_face or self._jump_locked
                 or self._gaze_grid_active or self._gaze_move_active
                 or self._motion_frozen()):
             if st is not None:
@@ -917,15 +944,20 @@ class MouseController(metaclass=Singleton):
             _keep_display_awake()
         time.sleep(0.01)
 
-    def begin_gaze_move(self, display_ms: int, speed_px_s: float) -> None:
+    def begin_gaze_move(self, display_ms: int, speed_px_s: float,
+                        jump_at=None) -> None:
         """Start the directional Gaze move interaction (overlay + move).
-        No-op if one is already running or the UI isn't ready."""
+        No-op if one is already running or the UI isn't ready.
+
+        On the tk main thread only, where the gestures and switches that
+        end it are handled: see _gaze_move_after_jump."""
         if self._gaze_move_active:
             return
         # Profiles saved before the 400 px/s cap can hold more.
         speed_px_s = min(float(speed_px_s), GAZE_MOVE_SPEED_MAX)
         if self._tk_root is None or not self.is_started:
             return
+        self._gaze_move_jump_at = jump_at
         # Blocked while a calibration is on screen — including the
         # jump-then-gaze-move chain, which reaches here directly (bypassing
         # the keybinder guard).
@@ -971,7 +1003,9 @@ class MouseController(metaclass=Singleton):
             except Exception:
                 pass
 
-    def _on_gaze_move_done(self):
+    def _on_gaze_move_done(self, session):
+        if session is not self._gaze_move_session:
+            return                      # ended before; another one runs
         self._gaze_move_active = False
         self._gaze_move_session = None
         # Reset head buffers so tracking resumes from rest at the new
@@ -1037,9 +1071,12 @@ class MouseController(metaclass=Singleton):
         logger.info("Pointer jump: dwell %d ms, then snap to gaze",
                     delay_ms)
         self._jump_locked = True
+        was_active = self._active_flag
+        jump_at = time.monotonic()
 
         def _run():
             target = None
+            then_gm = False
             try:
                 # --- Dwell with gaze sampling. The cursor is already
                 # frozen because _jump_locked is True; meanwhile we
@@ -1130,18 +1167,46 @@ class MouseController(metaclass=Singleton):
                 logger.error("Pointer jump failed: %s", e, exc_info=e)
                 then_gm = False
             finally:
-                self._jump_locked = False
+                if not then_gm:
+                    self._jump_locked = False
             if then_gm:
+                # The pointer stays locked until the gaze move holds it.
                 try:
-                    cfg = ConfigManager().config
-                    self.begin_gaze_move(
-                        int(cfg.get("gaze_move_display_ms", 2000)),
-                        float(cfg.get("gaze_move_speed", 50)))
+                    self._tk_root.after(
+                        0, lambda: self._gaze_move_after_jump(
+                            was_active, jump_at))
                 except Exception as e:
                     logger.error("jump->gaze move failed: %s", e)
+                    self._jump_locked = False
 
         t = threading.Thread(target=_run, name="PointerJump", daemon=True)
         t.start()
+
+    def _gaze_move_after_jump(self, was_active: bool, jump_at) -> None:
+        """Go on to a gaze move, unless something else was started since
+        the jump began (at jump_at, monotonic time).
+
+        On the tk main thread. Started from the jump's own thread (until
+        dist337), a gesture made in the milliseconds between "a move is
+        running" and its arrows ended it before the arrows were sent for:
+        they came up with nobody left to take them away (2026-12-26
+        "矢印が表示されたままになる")."""
+        try:
+            other = ("wheel rotation mode" if self._wheel_kind is not None
+                     else "gaze grid" if self._gaze_grid_active
+                     else "face control paused"
+                     if was_active and not self._active_flag else None)
+            if other is not None:
+                logger.info("No gaze move after the jump: %s", other)
+                return
+            cfg = ConfigManager().config
+            self.begin_gaze_move(
+                int(cfg.get("gaze_move_display_ms", 2000)),
+                float(cfg.get("gaze_move_speed", 50)), jump_at)
+        except Exception as e:
+            logger.error("jump->gaze move failed: %s", e)
+        finally:
+            self._jump_locked = False
 
     def _show_jump_feedback(self, x: int, y: int,
                             snapped: bool = False) -> None:
@@ -1164,6 +1229,10 @@ class MouseController(metaclass=Singleton):
         """
         if self._tk_root is None:
             return
+        # Not over a launcher opened meanwhile: the overlay would put that
+        # away for it.
+        if self._gaze_grid_active:
+            return
         # Lite mode (secure desktop) shows no effects at all.
         try:
             from src import lite_mode
@@ -1174,7 +1243,7 @@ class MouseController(metaclass=Singleton):
         # Light orange for a jump that snapped onto a clickable thing.
         orange = snapped and snap_notify_enabled(
             ConfigManager().config or {})
-        # GPU path: hand the landing flourish to the Qt overlay.
+        # Hand the landing flourish to the overlay process.
         try:
             if bool((ConfigManager().config or {}).get("qt_overlay", True)):
                 from src.gui.qt_overlay.qt_gaze_grid import OverlayClient

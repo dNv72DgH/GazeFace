@@ -300,6 +300,11 @@ class GazeGrid:
         self._draw_cells()
         self.note_action()
 
+    def has_selection(self) -> bool:
+        """Has the gaze picked a cell yet? current_cell() answers (0, 0)
+        before that - fine to confirm, not to close or delete."""
+        return self._sel.cur is not None
+
     def current_cell(self):
         # Default to (0,0) for a gesture-confirm before any dwell commit.
         cur = self._sel.cur

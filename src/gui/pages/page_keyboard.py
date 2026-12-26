@@ -417,6 +417,18 @@ class FrameSelectKeyboard(SafeDisposableScrollableFrame):
         # binding store is keyed by gesture, but a stale keyboard entry
         # for the previous combo would otherwise keep firing.
         old = div.get("selected_key_action")
+        new = join_binding(self._selected_mods(div),
+                           div.get("base_key", "None"))
+        if new != "None" and any(
+                d["selected_key_action"] == new
+                for k, d in self.divs.items() if k != div_name):
+            # Another row has this combination, and saving it here would
+            # delete that row's binding: undo the tick.
+            logger.info("Key action <%s> is already used", new)
+            mods = split_binding(old)[0]
+            for k, v in div["mod_vars"].items():
+                v.set(k in mods)
+            return
         self._rebuild_binding(div)
         if old and old != div["selected_key_action"]:
             try:
@@ -479,11 +491,15 @@ class FrameSelectKeyboard(SafeDisposableScrollableFrame):
             ConfigManager().apply_keyboard_bindings()
             return
 
-        # Set the keybinding. Prefer the numeric entry value if it's a
-        # valid float (lets users type < SLIDER_MIN / SLIDER_FACTOR for
-        # ultra-low thresholds).
+        # The numeric entry holds the slider's own 1..5000 scale, not the
+        # threshold (saving it as it stood made every threshold 1000 times
+        # too high, and the key was never pressed). Not a usable number at
+        # the moment: the slider.
         try:
-            thres_value = float(div["thres_var"].get())
+            entry = int(div["thres_var"].get().strip())
+            if not ENTRY_MIN <= entry <= ENTRY_MAX:
+                raise ValueError(entry)
+            thres_value = entry / ENTRY_SCALE
         except (ValueError, KeyError):
             thres_value = div["slider"].get() / SLIDER_FACTOR
         ConfigManager().set_temp_keyboard_binding(

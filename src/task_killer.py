@@ -14,6 +14,7 @@
 
 import logging
 import os
+import sys
 import threading
 
 import psutil
@@ -32,6 +33,24 @@ def _is_named(proc, names):
         # An unreadable name is treated as "not the sentinel": reaping a
         # stray overlay matters less than the risk of sparing everything
         # when process info is unavailable.
+        return False
+
+
+def _is_ours(proc) -> bool:
+    """Is this descendant a GazeFace process (the Qt overlay, a stray
+    copy)? Everything else among our children is an app the user started
+    from the launcher or a macro, and belongs to the user."""
+    try:
+        from src.sentinel import MAIN_PROC_NAMES
+    except Exception:
+        MAIN_PROC_NAMES = ("GazeFace.exe", "GazeFace_UI.exe")
+    if _is_named(proc, MAIN_PROC_NAMES):
+        return True
+    if getattr(sys, "frozen", False):
+        return False
+    try:        # run from source: the overlay is a python.exe
+        return "--qt-overlay" in proc.cmdline()
+    except Exception:
         return False
 
 
@@ -92,10 +111,12 @@ class TaskKiller(metaclass=Singleton):
 
     @classmethod
     def _reap_children(cls, why="", skip_pids=()):
-        """Terminate every descendant. Called from BOTH exit paths — the
-        graceful one and the force-kill hammer — because a child left
-        behind (the Qt overlay) outlives us and accumulates one stray
-        process per restart.
+        """Terminate GazeFace's own descendants (_is_ours). Called from
+        BOTH exit paths — the graceful one and the force-kill hammer —
+        because a child left behind (the Qt overlay) outlives us and
+        accumulates one stray process per restart. Until 1.15 it ended
+        EVERY descendant, so quitting or restarting GazeFace closed the
+        apps opened from its launcher, unsaved work included.
 
         `skip_pids` spares the replacement instance: on the force-kill
         path it is spawned BEFORE this runs (so a blocked reap can never
@@ -132,7 +153,7 @@ class TaskKiller(metaclass=Singleton):
                 if sp:
                     skip.add(int(sp))
                 children = [c for c in parent.children(recursive=True)
-                            if c.pid not in skip
+                            if c.pid not in skip and _is_ours(c)
                             and not _is_named(c, sentinel_names)]
             if not children:
                 return

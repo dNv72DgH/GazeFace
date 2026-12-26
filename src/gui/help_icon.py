@@ -124,7 +124,8 @@ HELP_TEXTS = {
     "Long-press mode": (
         "Long-press mode",
         "While the gesture is kept on, the function to run changes at a "
-        "set interval. One gesture can be used for several functions."),
+        "set interval. Much like a long press on a smartphone, this lets "
+        "you give one gesture several functions and choose between them."),
     "First click": (
         "First click",
         "When turned on: one click is sent the moment the gesture turns on, "

@@ -35,6 +35,27 @@ ALLOWED_MOUSE_ACTIONS = frozenset((
 ))
 
 
+# Profile settings lite mode ignores: the long-press lists hold macros
+# (which can open files) and any mouse action, and the settings of the
+# sign-in screen copy come from a folder an ordinary user can write to.
+DROPPED_SETTINGS = ("click_longpress",)
+
+
+def allows(action) -> bool:
+    """May this copy run the mouse action? Always, outside lite mode."""
+    return not ACTIVE or action in ALLOWED_MOUSE_ACTIONS
+
+
+def filter_config(cfg) -> None:
+    """Take out (in place) what lite mode must not act on."""
+    if not isinstance(cfg, dict):
+        return
+    for key in DROPPED_SETTINGS:
+        cfg.pop(key, None)
+    # No GPU: Gaze move and the jump flourish take their tk paths.
+    cfg["qt_overlay"] = False
+
+
 def filter_mouse_bindings(bindings: dict) -> dict:
     """Only the bindings lite mode runs. Keyboard bindings are dropped
     by the caller altogether."""

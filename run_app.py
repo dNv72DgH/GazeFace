@@ -36,8 +36,12 @@ except Exception:
 # subprocess (see src.gui.qt_overlay.qt_gaze_grid.OverlayClient), run ONLY
 # the overlay and skip the entire head-tracking app and its heavy imports.
 if "--qt-overlay" in sys.argv:
-    from src.gui.qt_overlay.overlay_main import main as _overlay_main
+    from src.gui.qt_overlay.overlay_entry import main as _overlay_main
     raise SystemExit(_overlay_main())
+
+# Before everything that takes time. See src/priority.py.
+from src import priority as _priority
+_PRIORITY = _priority.keep_steady()
 
 # On the secure desktop (sign-in / lock screen, UAC prompt) run the lite
 # app instead: that desktop cannot hold the full UI, and on the sign-in
@@ -57,7 +61,7 @@ import time
 
 import customtkinter
 
-import src.gui as gui
+from src.gui import main_gui as gui
 from src.config_manager import ConfigManager
 from src.pipeline import Pipeline
 from src.rotating_log import ResilientRotatingFileHandler
@@ -119,6 +123,7 @@ logging.basicConfig(format=FORMAT,
                     level=logging.DEBUG if _VERBOSE else logging.INFO,
                     handlers=_handlers)
 logging.info("===== App starting (verbose=%s) =====", _VERBOSE)
+logging.info("PRIORITY %s", _PRIORITY)
 try:
     from src import display_info
     display_info.log_modes("at startup")
@@ -236,6 +241,9 @@ class MainApp(gui.MainGui, Pipeline):
             logging.error("overlay prewarm thread failed: %s", e)
 
     # --- overlay recycling ------------------------------------------- #
+    #
+    # (For the Qt Quick version of the overlay; the light one, used unless
+    # it cannot work, has nothing on the GPU and is left alone.)
     #
     # The Qt overlay's GPU footprint grows over a long session and only a
     # full app restart gave it back. Recycling that ONE process reclaims
@@ -500,6 +508,8 @@ if __name__ == "__main__":
     # from when repeated restarts say the config itself is the problem.
     try:
         from src import config_backup
+        # First, or a broken file would go into today's backup.
+        config_backup.repair_unreadable()
         config_backup.backup_daily()
     except Exception as e:
         logging.error("config backup failed: %s", e, exc_info=e)
@@ -531,6 +541,21 @@ if __name__ == "__main__":
         sentinel.spawn_sentinel(os.getpid())
     except Exception as e:
         logging.error("sentinel start failed: %s", e, exc_info=e)
+
+    # The settings, before anything that needs them. What
+    # repair_unreadable could not mend (no profile left at all, say) is
+    # answered with the newest whole backup. A file that merely cannot be
+    # opened (OSError) is no reason to touch the settings.
+    while True:
+        try:
+            ConfigManager().start()
+            break
+        except (ValueError, LookupError, TypeError, AttributeError,
+                FileNotFoundError) as e:
+            logging.critical("settings do not load: %s", e, exc_info=e)
+            from src import config_backup
+            if not config_backup.restore_next_candidate():
+                raise
 
     TaskKiller().start()
 

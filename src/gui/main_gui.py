@@ -639,24 +639,43 @@ class MainGui():
         would leave a face-control-only user unable to click either answer.
         This Toplevel stays on the normal event loop.
         """
+        W, H = 340, 150
+        # Closed from the taskbar while minimised: Windows puts a minimised
+        # window at -32000,-32000 and hides what belongs to it, so the
+        # question could be neither seen nor answered.
+        try:
+            if self.tk_root.wm_state() in ("iconic", "withdrawn"):
+                self.tk_root.deiconify()
+        except Exception as e:
+            logger.error("restore for the exit question failed: %s", e)
+
+        def place(win):
+            self.tk_root.update_idletasks()
+            x = self.tk_root.winfo_rootx() + (
+                self.tk_root.winfo_width() - W) // 2
+            y = self.tk_root.winfo_rooty() + (
+                self.tk_root.winfo_height() - H) // 2
+            vx, vy, vw, vh = self._virtual_screen()
+            if not (vx <= x <= vx + vw - W and vy <= y <= vy + vh - H):
+                x = (self.tk_root.winfo_screenwidth() - W) // 2
+                y = (self.tk_root.winfo_screenheight() - H) // 2
+            win.geometry(f"{W}x{H}+{x}+{y}")
+
         if getattr(self, "_exit_dlg", None) is not None:
             try:
+                place(self._exit_dlg)
                 self._exit_dlg.lift()
                 self._exit_dlg.focus_force()
                 return
             except Exception:
                 self._exit_dlg = None
 
-        W, H = 340, 150
         dlg = customtkinter.CTkToplevel(self.tk_root)
         self._exit_dlg = dlg
         dlg.title(t("Exit GazeFace"))
         dlg.resizable(False, False)
         dlg.transient(self.tk_root)
-        self.tk_root.update_idletasks()
-        x = self.tk_root.winfo_rootx() + (self.tk_root.winfo_width() - W) // 2
-        y = self.tk_root.winfo_rooty() + (self.tk_root.winfo_height() - H) // 2
-        dlg.geometry(f"{W}x{H}+{x}+{y}")
+        place(dlg)
 
         customtkinter.CTkLabel(dlg, text=t("Quit GazeFace?"),
                                wraplength=W - 48).pack(padx=24, pady=(28, 16))

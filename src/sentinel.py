@@ -45,6 +45,7 @@ import logging
 import os
 import subprocess
 import sys
+import threading
 import time
 
 from src import paths
@@ -100,16 +101,33 @@ def sentinel_pid():
     return _sentinel_pid
 
 
-def _claim_singleton() -> bool:
-    """True if this process is now THE sentinel; False if one exists."""
+def _claim_singleton(wait_s: float = 0.0) -> bool:
+    """True if this process is now THE sentinel; False if one exists.
+
+    `wait_s`: how long to wait for the one that exists to finish. When the
+    app restarts itself (and at every ordinary start with UIAccess on,
+    which switches exe) the new app starts its sentinel within a second,
+    while the previous app's sentinel is still settling whether the
+    restart worked. The new one used to quit at once, the old one a moment
+    later, and nothing was left to bring the app back after a crash."""
     global _mutex_handle
     try:
         import ctypes
-        kernel32 = ctypes.windll.kernel32
-        _mutex_handle = kernel32.CreateMutexW(None, False, _MUTEX_NAME)
-        if kernel32.GetLastError() == _ERROR_ALREADY_EXISTS:
-            return False
-        return True
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateMutexW.restype = ctypes.c_void_p
+        kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+        deadline = time.monotonic() + max(0.0, wait_s)
+        while True:
+            ctypes.set_last_error(0)
+            _mutex_handle = kernel32.CreateMutexW(None, False, _MUTEX_NAME)
+            if ctypes.get_last_error() != _ERROR_ALREADY_EXISTS:
+                return True
+            # Ours too would keep the mutex alive after the other is gone.
+            kernel32.CloseHandle(_mutex_handle)
+            _mutex_handle = None
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.5)
     except Exception:
         # No mutex available — better to watch than to silently not.
         return True
@@ -135,14 +153,9 @@ def clear_relaunch_history():
     in-app restart history it already clears.
     """
     try:
-        m = _read_marker()
-        if not m.get("relaunches"):
+        if not _read_marker().get("relaunches"):
             return
-        m.pop("relaunches", None)
-        p = paths.sentinel_marker_path()
-        p.parent.mkdir(parents=True, exist_ok=True)
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(m, f)
+        _update_marker(lambda m: m.pop("relaunches", None))
         logger.info("Uptime healthy — cleared sentinel relaunch history")
     except Exception as e:
         logger.error("relaunch history clear failed: %s", e)
@@ -174,13 +187,8 @@ def _note_relaunch():
     now = time.time()
     hist = [t for t in _relaunch_history() if now - t < RELAUNCH_WINDOW_S]
     hist.append(now)
-    m = _read_marker()
-    m["relaunches"] = hist
     try:
-        p = paths.sentinel_marker_path()
-        p.parent.mkdir(parents=True, exist_ok=True)
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(m, f)
+        _update_marker(lambda m: m.update(relaunches=hist))
     except Exception as e:
         logger.error("relaunch history write failed: %s", e)
 
@@ -245,13 +253,7 @@ def note_heartbeat(pid: int) -> None:
     if DISABLED:
         return
     try:
-        p = paths.sentinel_marker_path()
-        m = _read_marker()
-        m["hb"] = time.time()
-        m["hb_pid"] = int(pid)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(m, f)
+        _update_marker(lambda m: m.update(hb=time.time(), hb_pid=int(pid)))
     except Exception:
         pass
 
@@ -290,18 +292,52 @@ def write_marker(pid: int, clean: bool, expect_restart: bool = False) -> None:
     if DISABLED:
         return
     try:
-        p = paths.sentinel_marker_path()
-        p.parent.mkdir(parents=True, exist_ok=True)
-        old = _read_marker()
-        data = {"pid": int(pid), "clean": bool(clean),
-                "expect_restart": bool(expect_restart)}
-        for k in ("relaunches", "hb", "hb_pid"):
-            if old.get(k) is not None:
-                data[k] = old[k]
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(data, f)
+        _update_marker(lambda m: m.update(
+            pid=int(pid), clean=bool(clean),
+            expect_restart=bool(expect_restart)))
     except Exception as e:
         logger.error("sentinel marker write failed: %s", e)
+
+
+_marker_lock = threading.Lock()
+
+
+def _update_marker(change) -> None:
+    """Read the marker, let `change` edit it, write it back.
+
+    One at a time: the heartbeat (tk thread) and the exit path (whichever
+    thread asked for the exit) both do this, and a heartbeat that had read
+    before the exit's write put "not clean" back after it - a deliberate
+    quit then looked like a crash and the app came back. Through a
+    temporary file, so the sentinel never reads half a file.
+    """
+    # The exit path must get through whatever a stuck thread holds.
+    got = _marker_lock.acquire(timeout=2.0)
+    try:
+        p = paths.sentinel_marker_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        m = _read_marker()
+        for _ in range(5):
+            if m or not p.is_file():
+                break
+            time.sleep(0.02)            # there, but not readable just now
+            m = _read_marker()
+        change(m)
+        tmp = "%s.%d.tmp" % (p, os.getpid())
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(m, f)
+        for _ in range(20):
+            try:
+                os.replace(tmp, p)
+                return
+            except PermissionError:      # being read by the sentinel
+                time.sleep(0.02)
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(m, f)
+        os.remove(tmp)
+    finally:
+        if got:
+            _marker_lock.release()
 
 
 def _read_marker() -> dict:
@@ -395,7 +431,7 @@ def run_sentinel(main_pid: int) -> None:
     decided to stop watching (the app exited cleanly, a newer generation
     took over, or it relaunched the app itself).
     """
-    if not _claim_singleton():
+    if not _claim_singleton(wait_s=RESTART_GRACE_S * 2):
         logger.info("Sentinel already running — this one exits")
         return
     logger.info("Sentinel watching pid %s", main_pid)

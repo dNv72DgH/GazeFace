@@ -123,6 +123,7 @@ class GazeMoveSession:
         self._gaze_hist = deque(maxlen=5)
         self._cur_dir = None
         self._display_end = 0.0
+        self.arrows_at = 0.0            # when they came up (monotonic)
         self._blink_until = 0.0
         # Ignore blinks (ms): keep holding the current direction this long
         # after a blink is seen (0 = off). Parity with the Qt overlay
@@ -154,6 +155,8 @@ class GazeMoveSession:
 
     def start(self):
         self.mc._gaze_move_active = True
+        self.arrows_at = time.monotonic()
+        self._display_end = self.arrows_at + self.display_ms / 1000.0
         try:
             self.tk_root.after(0, self._build)
         except Exception as e:
@@ -443,7 +446,6 @@ class GazeMoveSession:
         if self._ended:
             return
         self._ended = True
-        self.mc._gaze_move_active = False
         try:
             if self.tk_root is not None:
                 self.tk_root.after(0, self._destroy_overlay)
@@ -452,7 +454,7 @@ class GazeMoveSession:
             pass
         if self.on_done is not None:
             try:
-                self.on_done()
+                self.on_done(self)
             except Exception:
                 pass
 

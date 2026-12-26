@@ -382,6 +382,8 @@ class TaskSwitcher:
         shutdown and prompt about unsaved work. If it refuses, the window
         simply stays open — which is the correct outcome for a gesture
         that cannot be confirmed."""
+        if self.grid is None or not self.grid.has_selection():
+            return
         r, c = self.grid.current_cell()
         target = self._cellmap.get(f"{r},{c}")
         if not isinstance(target, int) or not (

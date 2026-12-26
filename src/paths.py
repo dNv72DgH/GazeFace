@@ -63,13 +63,28 @@ def signin_data_dir() -> Path:
     """Data for the copy Windows starts on the sign-in / lock screen.
 
     That copy runs as SYSTEM, whose profile has none of the user's
-    settings, so it uses this machine-wide folder instead; the user's own
-    copy refreshes the settings in it (src/at_startup.py). ProgramData
-    lets an ordinary user create a folder they then own, so no elevation
-    is needed to keep it current.
+    settings; the user's own copy puts them in this machine-wide folder
+    (src/at_startup.py). ProgramData lets an ordinary user create a folder
+    they then own, so no elevation is needed to keep it current.
+
+    For the same reason SYSTEM only ever READS here
+    (adopt_signin_settings): the owner of a folder can turn it, or a file
+    name in it, into a link to anywhere, and whatever SYSTEM then writes,
+    renames or deletes "here" happens there instead.
     """
     base = os.environ.get("ProgramData") or r"C:\ProgramData"
     return Path(base) / APP_DIR_NAME / "signin"
+
+
+def system_data_dir() -> Path:
+    """Where the sign-in screen copy (SYSTEM) keeps its own files:
+    SYSTEM's profile, which only SYSTEM and administrators can touch."""
+    local = os.environ.get("LOCALAPPDATA") or ""
+    if "\\systemprofile\\" not in local.lower():
+        root = os.environ.get("SystemRoot") or r"C:\Windows"
+        local = os.path.join(root, "System32", "config", "systemprofile",
+                             "AppData", "Local")
+    return Path(local) / APP_DIR_NAME
 
 
 def _is_system_account() -> bool:
@@ -80,7 +95,7 @@ def _is_system_account() -> bool:
 
 def user_data_dir() -> Path:
     if _is_system_account():
-        return signin_data_dir()
+        return system_data_dir()
     base = os.environ.get("LOCALAPPDATA") or ""
     if not base:
         # No LOCALAPPDATA (unusual, e.g. some service contexts) — fall
@@ -186,6 +201,75 @@ def _apply_install_defaults(cfg: Path) -> None:
             logger.info("Applied installer defaults %s", given)
     except Exception as e:
         logger.error("install defaults not applied: %s", e)
+
+
+# What the sign-in screen copy learned before it had a folder of its own
+# (up to 1.15 it wrote next to the settings), taken over once.
+_LEARNED_FILES = ("auto_thresh.json", "pose_comp.json", "motion_gate.json",
+                  "pose_level*.npz")
+_SIGNIN_MAX_BYTES = 4 * 1024 * 1024
+
+
+def _take(src: Path, dst: Path) -> bool:
+    """Copy one plain file by content (no links, nothing huge)."""
+    try:
+        if src.is_symlink() or not src.is_file():
+            return False
+        with open(src, "rb") as f:
+            data = f.read(_SIGNIN_MAX_BYTES + 1)
+        if len(data) > _SIGNIN_MAX_BYTES:
+            return False
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with open(dst, "wb") as f:
+            f.write(data)
+        return True
+    except OSError as e:
+        logger.error("sign-in settings: %s not copied (%s)", src.name, e)
+        return False
+
+
+def adopt_signin_settings() -> bool:
+    """The sign-in screen copy: take this start's copy of the settings the
+    user's own copy left in signin_data_dir(), into SYSTEM's folder. Every
+    later read and write is there. True if there were settings."""
+    if not _is_system_account():
+        return False
+    src = signin_data_dir()
+    cfg = configs_dir()
+    try:
+        if not (src / "configs" / "default.json").is_file():
+            return False                # what was taken last time stays
+        new = cfg.with_name("configs_new")
+        shutil.rmtree(new, ignore_errors=True)
+        for p in sorted((src / "configs").iterdir()):
+            if p.is_dir() and not p.is_symlink() and not p.is_junction():
+                for q in sorted(p.glob("*.json")):
+                    _take(q, new / p.name / q.name)
+            elif p.suffix == ".json":
+                _take(p, new / p.name)
+        if not (new / "default.json").is_file():
+            shutil.rmtree(new, ignore_errors=True)
+            return False
+        # Swap by renaming, so there is always a whole set.
+        old = cfg.with_name("configs_old")
+        shutil.rmtree(old, ignore_errors=True)
+        if cfg.exists():
+            cfg.rename(old)
+        try:
+            new.rename(cfg)
+        except OSError:
+            if old.exists() and not cfg.exists():
+                old.rename(cfg)
+            raise
+        shutil.rmtree(old, ignore_errors=True)
+        for pat in _LEARNED_FILES:
+            for p in src.glob(pat):
+                if not (cfg.parent / p.name).exists():
+                    _take(p, cfg.parent / p.name)
+        return True
+    except Exception as e:
+        logger.error("sign-in settings not taken over: %s", e)
+        return False
 
 
 def ensure_user_data() -> Path:

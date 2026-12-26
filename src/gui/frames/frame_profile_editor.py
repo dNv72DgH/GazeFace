@@ -191,7 +191,8 @@ class ItemProfileEditor(SafeDisposableScrollableFrame):
         new_name = div["entry_var"].get()
         old_name = div["profile_name"]
 
-        # Reject names rename_profile would refuse (the hidden template)
+        # Reject names rename_profile would refuse (the hidden template,
+        # the support folders)
         # and names that already exist — shutil.move onto an existing
         # directory nests the profile folder INSIDE it (configs/A/B),
         # silently losing the profile, and the row label would drift
@@ -201,7 +202,7 @@ class ItemProfileEditor(SafeDisposableScrollableFrame):
         # passes (shutil.move handles it via its samefile branch).
         new_cf = new_name.casefold()
         if new_cf != old_name.casefold() and (
-                new_cf == ConfigManager().TEMPLATE_PROFILE_NAME.casefold()
+                ConfigManager().is_reserved_name(new_name)
                 or new_cf in {p.casefold()
                               for p in ConfigManager().list_profile()}):
             logger.warning(f"Profile name not available: {new_name}")

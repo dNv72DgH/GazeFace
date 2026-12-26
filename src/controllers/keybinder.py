@@ -118,6 +118,9 @@ GM_DIRECT_OFF_KEY = "gaze_move_direct_off"
 # (2026-12-21, on by default): while the direction is being chosen no
 # gesture does anything; one made then has to be let go first.
 GM_ARROWS_BLOCK_KEY = "gaze_move_arrows_block"
+# A gesture that begins this soon after the arrows came up was not made
+# because of them (nobody reacts that fast): it counts as made before them.
+GM_ARROWS_SEEN_S = 0.2
 GM_DIRECT_OFF_DEFAULT = ("mouse_pointer_jump",)
 
 
@@ -169,11 +172,10 @@ FREEZE_REFRESH_S = 0.2
 # 0.5 that picking a curve felt like it did nothing. 4.0 / 0.25 give 0.06
 # and 0.84 there, so the choice is actually felt. Both still map 0->0 and
 # 1->1, so thresholds keep their meaning at the endpoints.
-RESPONSE_CURVES = {
-    "linear": lambda x: x,
-    "slow_start": lambda x: x ** 4.0,
-    "fast_start": lambda x: x ** 0.25,
-}
+# (src/pose_level.py corrects in the units these give: POWERS there.)
+CURVE_POWERS = {"linear": 1.0, "slow_start": 4.0, "fast_start": 0.25}
+RESPONSE_CURVES = {name: (lambda x, p=p: x ** p)
+                   for name, p in CURVE_POWERS.items()}
 
 
 # How long the tk main thread may be stalled while an input is held
@@ -261,6 +263,8 @@ class Keybinder(metaclass=Singleton):
         # rising edge. Cleared when val drops below thres. Used to
         # require a sustained gesture for gesture_hold_ms before firing.
         self._hold_start = {}
+        # Since when each gesture is over its threshold (monotonic time).
+        self._over_since = {}
         # Always-on debounce for the meta "control" actions (pause,
         # reset, cycle, pointer_jump). These flip global state, so a
         # noisy gesture hovering near its threshold must not be able to
@@ -857,6 +861,9 @@ class Keybinder(metaclass=Singleton):
         gaze move / wheel rotation mode; their own switch just ends them.
         Chattering prevention and the control debounce are for noisy
         face values, not for a switch, so they do not apply here."""
+        from src import lite_mode
+        if not lite_mode.allows(action):
+            return
         down = self.__dict__.setdefault("_switch_down", set())
         spent = self.__dict__.setdefault("_switch_spent", set())
         if pressed:
@@ -926,6 +933,10 @@ class Keybinder(metaclass=Singleton):
         """Run a mouse-page function at once, as a switch press or a long
         press does (a click is a plain click here; a switch's own click
         follows the switch down / up in switch_action)."""
+        from src import lite_mode
+        if not lite_mode.allows(action):
+            logger.warning("action %s refused (lite mode)", action)
+            return
         mc = MouseController()
         if action in ("left", "right", "middle"):
             mouse_input.click(action)
@@ -1237,9 +1248,27 @@ class Keybinder(metaclass=Singleton):
             else:
                 finish()
 
+    def _lp_drop(self, binding) -> None:
+        """A gesture turned off while its long press is under way: the
+        falling edge that follows is not the user letting go, so it must
+        not run the function shown at that moment."""
+        if not binding or binding[0] != "mouse":
+            return
+        state_name = "mouse_" + str(binding[1])
+        st = self._lp.pop(state_name, None)
+        if st is None:
+            return
+        self.key_states[state_name] = False
+        if st["shown"]:
+            self._lp_label(None)
+        logger.info("%s: long press dropped (strong reaction)", state_name)
+
     def _lp_run(self, spec) -> None:
         """Run a long-press function (src/longpress.py spec)."""
-        from src import longpress
+        from src import lite_mode, longpress
+        if lite_mode.ACTIVE:
+            logger.warning("long-press function refused (lite mode)")
+            return
         logger.info("long press: run %s", longpress.func_name(spec))
         self._record_input()
         try:
@@ -1538,7 +1567,7 @@ class Keybinder(metaclass=Singleton):
         """Put each value back to what it reads at the usual head
         direction (src/pose_level.py; Advanced > Gesture sensitivity).
         Returns the values unchanged when there is no head pose or
-        anything fails.
+        anything fails. (What it learns: _learn_direction.)
 
         The learned per-pose correction (src/pose_comp.py) is no longer
         applied: it sometimes corrected the wrong way. The head-motion
@@ -1548,31 +1577,20 @@ class Keybinder(metaclass=Singleton):
             import numpy as np
             from src import pose_comp, pose_level
             from src.detectors import FaceMesh
-            ang = pose_comp.head_angles(
-                getattr(FaceMesh(), "_latest_transform_matrix", None))
+            self._pc_table = self._pc_head = None
+            matrix = getattr(FaceMesh(), "_latest_transform_matrix", None)
+            ang = pose_comp.head_angles(matrix)
             if ang is None:
                 return values
             fresh = values is not getattr(self, "_pc_last_values", None)
-            targets = None
-            if fresh:
-                try:
-                    _n, _idx, _thr = self._gate_targets(cfg)
-                    targets = (np.asarray(_idx, dtype=int),
-                               np.asarray(_thr, dtype=np.float64))
-                except Exception:
-                    targets = None
-            # Direction correction (pose_level.py): the resting value at
-            # each head direction is learned all the time; when on, values
-            # are put back to what they read at the usual direction.
+            # Direction correction (pose_level.py): learned all the time;
+            # when on, values are put back to what they read at the usual
+            # direction.
             lvl = pose_level.instance(len(values))
             if fresh:
-                try:
-                    if targets is not None:
-                        lvl.learn(values, ang, targets[0], targets[1])
-                    else:
-                        lvl.learn(values, ang)
-                except Exception:
-                    pass
+                lvl.look(ang)
+                self._pc_table = lvl
+                self._pc_head = self._head_pose(matrix, ang)
             # On/off at 100% since 2026-12-14 (an older profile's
             # partial strength counts as on).
             try:
@@ -1584,7 +1602,16 @@ class Keybinder(metaclass=Singleton):
             if k_lvl <= 0:
                 out = values
             elif fresh or getattr(self, "_pl_base", None) is None:
-                out = lvl.correct(values, k_lvl)
+                # In the units of each gesture's meter (its curve); what is
+                # taken off one that is being made stays as it is.
+                at = shape_list.blendshape_indices
+                powers = np.ones(len(values))
+                for n, c in (cfg.get("gesture_curves", {}) or {}).items():
+                    if n in at:
+                        powers[at[n]] = CURVE_POWERS.get(c, 1.0)
+                hold = np.zeros(len(values), dtype=bool)
+                hold[[at[n] for n in getattr(self, "_made", ())]] = True
+                out = lvl.correct(values, powers, hold)
                 # Gestures with the direction correction switched off
                 # (gesture options > Details) keep their own values.
                 off = [shape_list.blendshape_indices[n] for n, v in (
@@ -1607,33 +1634,37 @@ class Keybinder(metaclass=Singleton):
                 logger.error("pose correction failed: %s", e, exc_info=e)
             return values
 
-    def _gate_targets(self, cfg):
-        """Bound gestures (sorted names, blendshape indices) and the RAW
-        blendshape value each one fires at - its threshold taken back
-        through its gain and response curve (inf when it cannot fire) -
-        so pose_level leaves a gesture in progress out of its learning."""
-        bindings = (ConfigManager().mouse_bindings |
-                    ConfigManager().keyboard_bindings)
-        names = sorted(n for n in bindings
-                       if n in shape_list.blendshape_indices)
-        global_gain = float(cfg.get("gesture_gain", 3.0))
-        per_gestures = cfg.get("gesture_gains", {}) or {}
-        curves = cfg.get("gesture_curves", {}) or {}
-        inverse = {"slow_start": lambda y: y ** 0.25,
-                   "fast_start": lambda y: y ** 4.0}
-        thr = []
-        for n in names:
-            try:
-                g = global_gain * float(per_gestures.get(n, 1.0))
-                y = float(bindings[n][2]) / g if g > 0 else float("inf")
-            except Exception:
-                y = float("inf")
-            if not (0.0 <= y <= 1.0):
-                thr.append(float("inf"))
-            else:
-                thr.append(inverse.get(curves.get(n, "linear"),
-                                       lambda v: v)(y))
-        return names, [shape_list.blendshape_indices[n] for n in names], thr
+    def _learn_direction(self, raw_values, busy):
+        """After the thresholds were judged: the direction correction
+        learns from this frame, unless a gesture is being input."""
+        try:
+            lvl = getattr(self, "_pc_table", None)
+            if lvl is not None and not busy:
+                lvl.learn(raw_values)
+        except Exception as e:
+            if not getattr(self, "_pc_failed_logged", False):
+                self._pc_failed_logged = True
+                logger.error("direction correction not learned: %s", e,
+                             exc_info=e)
+
+    @staticmethod
+    def _head_pose(matrix, angles):
+        """For the frame log: yaw, pitch, roll as the camera sees the face
+        (degrees) and where the face is (cm); None if unknown."""
+        try:
+            return ([math.degrees(a) for a in angles]
+                    + [float(matrix[i][3]) for i in range(3)])
+        except Exception:
+            return None
+
+    @staticmethod
+    def _view_rate():
+        """Rate of the enlarged camera view (1.0: not enlarged)."""
+        try:
+            from src import camera_zoom
+            return round(float(camera_zoom.get()[0]), 2)
+        except Exception:
+            return None
 
     def judged_value(self, name, max_age=0.5):
         """The value `name` was last judged on against its threshold (gain,
@@ -1762,23 +1793,45 @@ class Keybinder(metaclass=Singleton):
         # Automatic threshold correction (src/auto_thresh.py): each
         # threshold moves with the gesture's resting value. Everything
         # below (dispatch, meters, block / freeze) sees the moved
-        # threshold.
+        # threshold. Off (k_thr 0) it moves nothing; what is an input is
+        # judged all the same, for the direction correction.
+        busy = False
+        self._made = ()
         try:
-            from src import auto_thresh
+            from src import auto_thresh, pose_level
             k_thr = auto_thresh.strength(cfg)
-            if k_thr > 0 and g_info:
-                shifts = auto_thresh.instance().update(
-                    as_prof, {n: (i["val"], i["thres"])
-                              for n, i in g_info.items()},
-                    k_thr, new_frame=new_frame,
-                    move=(self._head_pointer_move(cfg) if new_frame
-                          else 0.0),
-                    light=(self._face_light() if new_frame else None))
+            if g_info:
                 # Gestures with the correction switched off (gesture
                 # options > Details) keep the threshold as set; they are
                 # still passed in so their inputs count as input for
                 # the others.
                 off = cfg.get(auto_thresh.OFF_KEY, {}) or {}
+                # Frame log: with either correction on (raw values, head
+                # pose and settings since 2026-12-25 "生値の記録").
+                turn_on = float(cfg.get(pose_level.CONFIG_KEY, 0) or 0) > 0
+                turn_off = cfg.get(pose_level.OFF_KEY, {}) or {}
+                log = new_frame and (k_thr > 0 or turn_on)
+                watch = auto_thresh.instance()
+                shifts = watch.update(
+                    as_prof, {n: (i["val"], i["thres"])
+                              for n, i in g_info.items()},
+                    k_thr, new_frame=new_frame,
+                    move=(self._head_pointer_move(cfg) if log
+                          else 0.0),
+                    light=(self._face_light() if log else None),
+                    off={n for n, o in off.items() if o}, log=log,
+                    raw={n: float(raw_values[shape_list.blendshape_indices[
+                        n]]) for n in g_info} if log else None,
+                    head=getattr(self, "_pc_head", None),
+                    setup=dict({n: [i["thres"], *i["sig"],
+                                    bool(turn_on and not turn_off.get(n)),
+                                    bool(k_thr > 0 and not off.get(n))]
+                                for n, i in g_info.items()},
+                               view=self._view_rate()) if log else None)
+                busy = watch.busy
+                self._made = watch.made
+                if k_thr <= 0:
+                    shifts = {}
                 if shifts and off:
                     shifts = {n: sh for n, sh in shifts.items()
                               if not off.get(n)}
@@ -1792,6 +1845,8 @@ class Keybinder(metaclass=Singleton):
                                            v[3]]
         except Exception as e:
             logger.debug("auto threshold correction failed: %s", e)
+        if new_frame:
+            self._learn_direction(raw_values, busy)
 
         # --- Motion-freeze (rising-spike trigger, hold-until-return). ---
         self._update_motion_freeze(g_info, cfg)
@@ -1822,10 +1877,15 @@ class Keybinder(metaclass=Singleton):
         slider_max = cfg.get("gesture_slider_max", {}) or {}
         slider_min = cfg.get("gesture_slider_min", {}) or {}
         snap = []
+        now_m = time.monotonic()
         for shape_name, v in bindings.items():
             info = g_info.get(shape_name)
             if info is None:
                 continue
+            if info["val"] > float(v[2]):
+                self._over_since.setdefault(shape_name, now_m)
+            else:
+                self._over_since.pop(shape_name, None)
             # Same rule as the dispatch below: a gesture already pressed
             # is not suppressed by the block (else its meter flickers).
             suppressed = shape_name in strong_off or (
@@ -1853,6 +1913,9 @@ class Keybinder(metaclass=Singleton):
                 floor = 0.001
             if floor > ceil - 0.01:
                 floor = 0.001
+            # A threshold outside the range widens it, as on the page.
+            ceil = max(ceil, min(5.0, float(v[2])))
+            floor = min(floor, max(0.001, float(v[2])))
             snap.append((shape_name, v[1], info["val"], float(v[2]),
                          info["val"] > float(v[2]), suppressed, ceil, floor))
         snap.sort(key=lambda s: action_order.get(s[1], len(action_order)))
@@ -1864,6 +1927,7 @@ class Keybinder(metaclass=Singleton):
         # it holds is released through the normal falling edge.
         for shape_name in strong_off:
             g_info[shape_name]["val"] = 0.0
+            self._lp_drop(bindings.get(shape_name))
 
         # Gaze-app mode: while a gaze grid (launcher / clipboard / task
         # switcher) is open, ONLY its local gesture map drives it;
@@ -1941,9 +2005,9 @@ class Keybinder(metaclass=Singleton):
         # Gaze move: if a directional move is running, ANY gesture fire
         # ends it (and then runs that gesture's own action below).
         gm_active = MouseController().is_gaze_move_active()
-        gm_arrows = gm_active and bool(cfg.get(
-            GM_ARROWS_BLOCK_KEY, True)) and \
-            MouseController().gaze_move_arrows_showing()
+        gm_arrows = (MouseController().gaze_move_arrows()
+                     if gm_active and cfg.get(GM_ARROWS_BLOCK_KEY, True)
+                     else None)
         # The wheel rotation mode ends the same way.
         wm_active = MouseController().wheel_mode() is not None
 
@@ -1989,12 +2053,26 @@ class Keybinder(metaclass=Singleton):
                 val = 0.0
             # Gaze move arrows up: a gesture made now is swallowed (it
             # neither ends the move nor runs) and must be let go first.
-            if gm_arrows and val > thres and not self.key_states.get(
-                    device + "_" + action):
-                self.key_states[device + "_" + action] = True
-                if device == "keyboard" or action not in CONTROL_ACTIONS:
-                    self._drag_consumed.add(device + "_" + action)
-                continue
+            # One made between the jump and its arrows (GM_ARROWS_SEEN_S)
+            # still runs, when its hold time and the chattering lockout
+            # are over. (Not the jump's own gesture, wavering about its
+            # threshold; not what is over it since before the jump; and
+            # not what could only end the move now.)
+            early = False
+            if (gm_arrows is not None and val > thres
+                    and not self.key_states.get(device + "_" + action)):
+                jump_at, up_at = gm_arrows
+                since = self._over_since.get(shape_name, 0.0)
+                early = (jump_at is not None
+                         and jump_at < since < up_at + GM_ARROWS_SEEN_S
+                         and action not in ("gaze_move", "pointer_jump")
+                         and self._gm_direct(device + "_" + action, cfg))
+                if not early:
+                    self.key_states[device + "_" + action] = True
+                    if device == "keyboard" or (
+                            action not in CONTROL_ACTIONS):
+                        self._drag_consumed.add(device + "_" + action)
+                    continue
 
             # Hold-time guard. If the gesture requires sustained-above-
             # threshold for `gesture_hold_ms[shape_name]` ms (e.g. eye
@@ -2026,6 +2104,8 @@ class Keybinder(metaclass=Singleton):
             gm_state = device + "_" + action
             if gm_active and (val > thres) and (
                     self.key_states.get(gm_state) is False):
+                if early and self._is_chattering():
+                    continue            # the arrows stay until then
                 MouseController().cancel_gaze_move()
                 gm_active = False
                 # Gaze move only ends it; so does a function switched

@@ -49,8 +49,11 @@ def settings(button, cfg=None) -> dict:
     except (TypeError, ValueError):
         ms = INTERVAL_DEFAULT_MS
     funcs = [f for f in (raw.get("funcs") or []) if isinstance(f, dict)]
+    # Never on the sign-in screen / a UAC prompt: the functions can start
+    # programs (src/lite_mode.py). Plain clicks there.
+    from src import lite_mode
     return {
-        "on": bool(raw.get("on", False)),
+        "on": bool(raw.get("on", False)) and not lite_mode.ACTIVE,
         "interval_ms": max(INTERVAL_MIN_MS, min(INTERVAL_MAX_MS, ms)),
         "first": "release" if raw.get("first") == "release" else "press",
         "devices": bool(raw.get("devices", False)),

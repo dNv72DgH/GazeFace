@@ -272,8 +272,8 @@ def mirror_configs() -> None:
     """Copy this user's settings to where the sign-in screen copy reads.
 
     The sign-in / lock screen copy runs as SYSTEM, whose own profile
-    holds no settings (see paths.user_data_dir). It reads the shared copy
-    under ProgramData instead, refreshed from here.
+    holds no settings. It takes them from the shared copy under
+    ProgramData, refreshed from here (paths.adopt_signin_settings).
     """
     from src import paths
     src_dir = paths.configs_dir()

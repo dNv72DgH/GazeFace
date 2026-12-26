@@ -26,7 +26,7 @@ from src import paths
 from src.singleton_meta import Singleton
 from src.task_killer import TaskKiller
 
-VERSION = "1.15"
+VERSION = "1.16"
 
 # User settings live under %LOCALAPPDATA%\GazeFace (see src/paths.py).
 # These were bare-relative paths resolved against the CWD, which meant
@@ -39,6 +39,10 @@ logger = logging.getLogger("ConfigManager")
 
 
 class ConfigManager(metaclass=Singleton):
+
+    # False in the sign-in screen copy, which keeps every write in memory
+    # (src/lite_main.py).
+    CAN_SAVE = True
 
     def __init__(self):
         logger.info("Intialize ConfigManager singleton")
@@ -58,6 +62,8 @@ class ConfigManager(metaclass=Singleton):
     def start(self):
         if not self.is_started:
             logger.info("Start ConfigManager singleton")
+            # Again: a restored backup may hold other profiles.
+            self.profiles = self.list_profile()
             if not DEFAULT_JSON.is_file():
                 logger.critical(f"Missing {DEFAULT_JSON}, exit program...")
                 TaskKiller().exit()
@@ -174,6 +180,16 @@ class ConfigManager(metaclass=Singleton):
     # simply recreates the folder on the next launcher paint.
     RESERVED_DIRS = {"launcher_icons", "backups"}
 
+    @classmethod
+    def is_reserved_name(cls, name) -> bool:
+        """A folder name no profile may have: the hidden template, and the
+        support folders, which list_profile() leaves out - a profile
+        renamed to one would vanish from the list and could end the next
+        start. Any letter case (NTFS)."""
+        return str(name).casefold() in {
+            n.casefold() for n in
+            cls.RESERVED_DIRS | {cls.TEMPLATE_PROFILE_NAME}}
+
     def list_profile(self) -> list:
         profile_dirs = []
         for dir in DEFAULT_JSON.parent.glob("*"):
@@ -231,10 +247,10 @@ class ConfigManager(metaclass=Singleton):
         # Never let the user rename ONTO the template — that would
         # overwrite the factory defaults that `add_profile` copies
         # from. Likewise refuse to rename the template itself.
-        if (new_profile_name == self.TEMPLATE_PROFILE_NAME
+        if (self.is_reserved_name(new_profile_name)
                 or old_profile_name == self.TEMPLATE_PROFILE_NAME):
             logger.warning(
-                "Refusing rename involving template profile: %s -> %s",
+                "Refusing rename involving a reserved name: %s -> %s",
                 old_profile_name, new_profile_name)
             return
         logger.info(f"Rename profile {old_profile_name} to {new_profile_name}")
@@ -285,6 +301,7 @@ class ConfigManager(metaclass=Singleton):
         # Load keyboard bindings
         with open(keyboard_bindings_file) as f:
             self.keyboard_bindings = json.load(f)
+        self._fix_keyboard_thresholds()
 
         # Migration: an earlier head-pose-aware build saved gaze
         # calibrations with 8 coefficients. That fit turned out to be
@@ -310,6 +327,21 @@ class ConfigManager(metaclass=Singleton):
 
         self.curr_profile_path = profile_path
         self.curr_profile_name.set(profile_name)
+
+    def _fix_keyboard_thresholds(self):
+        """Up to 1.15 the Keyboard page saved thresholds on the slider's
+        1..5000 scale, 1000 times too high. A threshold cannot be over 5.0,
+        so what is over it was saved that way. Written back with the next
+        change on that page."""
+        for gesture, v in self.keyboard_bindings.items():
+            try:
+                if float(v[2]) > 5.0:
+                    fixed = min(5.0, float(v[2]) / 1000.0)
+                    logger.info("Key threshold of %s corrected: %s -> %s",
+                                gesture, v[2], fixed)
+                    v[2] = fixed
+            except (TypeError, ValueError, IndexError):
+                continue
 
     def switch_profile(self, profile_name: str):
         logger.info(f"Switching to profile: {profile_name}")

@@ -338,7 +338,7 @@ class ClipboardHistory:
         Works in both views: in the pinned list it unpins, in the history
         it forgets the entry. The grid stays open so several can be
         cleared in a row."""
-        if self.grid is None:
+        if self.grid is None or not self.grid.has_selection():
             return
         r, c = self.grid.current_cell()
         target = self._cellmap.get(f"{r},{c}")

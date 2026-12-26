@@ -24,6 +24,9 @@ CENTER_FRAC = 1.0 / 3.0
 MAX_MOVE_S = 30.0
 RING_ACCENT = "#FFD23F"
 TICK_MS = 50
+# The overlay takes its picture away by itself this long after it should have
+# been told to, whatever went wrong here.
+LEFT_UP_S = 2.0
 # Blink gate: gaze samples are garbage while the lids are closed and for a
 # short window after — keep the current direction instead of chasing them.
 # The window length is the per-config "ignore blinks (ms)" value.
@@ -47,6 +50,9 @@ def _monitor_at(x, y, fallback_w, fallback_h):
 
 
 class QtGazeMoveSession:
+    """One gaze move: the arrows, then the glide. start() and the ticks run
+    on the tk main thread, _move_loop() in one of its own; cancel() comes
+    from the main thread or a macro's."""
 
     def __init__(self, mc, tk_root, display_ms, speed_px_s, on_done=None):
         self.mc = mc
@@ -58,6 +64,8 @@ class QtGazeMoveSession:
 
         self._cancelled = False
         self._ended = False
+        self._end_lock = threading.Lock()
+        self.arrows_at = 0.0            # when they came up (monotonic)
         self._gaze_hist = deque(maxlen=5)
         self._cur_dir = None
         self._display_end = 0.0
@@ -79,6 +87,13 @@ class QtGazeMoveSession:
 
     # ---------------------------------------------------------------- #
 
+    def _send(self, msg):
+        """To the overlay, but nothing after the end was told: arrows sent
+        for then would stay up with nobody to take them away."""
+        with self._end_lock:
+            if not self._ended:
+                self.client.send(msg)
+
     def start(self):
         self.mc._gaze_move_active = True
         try:
@@ -95,12 +110,14 @@ class QtGazeMoveSession:
         gradient = (a << 24) | 0x101214
         from src.gui.gaze_colors import gaze_move_colors
         mc = gaze_move_colors()
-        self.client.send({
+        self.arrows_at = time.monotonic()
+        self._display_end = self.arrows_at + self.display_ms / 1000.0
+        self._send({
             "cmd": "open", "mode": "arrows",
+            "secs": self.display_ms / 1000.0 + LEFT_UP_S,
             "arrowDir": "", "accent": RING_ACCENT, "gradient": gradient,
             "arrowColor": mc["arrow"], "centerColor": mc["center"],
             "pointerColor": mc["pointer"]})
-        self._display_end = time.monotonic() + self.display_ms / 1000.0
         self._gaze_hist.clear()
         self._tick_display()
 
@@ -148,18 +165,21 @@ class QtGazeMoveSession:
     def _tick_display(self):
         if self._cancelled or self._ended:
             return
-        d = self._classify()
-        if d != self._cur_dir:
-            self._cur_dir = d
-            self._dir_since = time.monotonic()
-            self.client.send({"cmd": "arrow", "dir": d or ""})
-        if time.monotonic() >= self._display_end:
-            self._begin_move()
-            return
         try:
+            d = self._classify()
+            if d != self._cur_dir:
+                self._cur_dir = d
+                self._dir_since = time.monotonic()
+                self._send({"cmd": "arrow", "dir": d or ""})
+            if time.monotonic() >= self._display_end:
+                self._begin_move()
+                return
             self._after = self.tk_root.after(TICK_MS, self._tick_display)
-        except Exception:
-            self._after = None
+        except Exception as e:
+            # Without a next tick nobody would end it: the arrows would
+            # stay, and the pointer frozen.
+            logger.error("gaze move ended: %s", e, exc_info=e)
+            self._end()
 
     # --- movement ---
 
@@ -170,8 +190,9 @@ class QtGazeMoveSession:
             return
         # Switch the overlay to the cursor-follow ring for the glide.
         from src.gui.gaze_colors import gaze_move_colors
-        self.client.send({
+        self._send({
             "cmd": "ring_start", "accent": RING_ACCENT,
+            "secs": MAX_MOVE_S + LEFT_UP_S,
             "pointerColor": gaze_move_colors()["pointer"]})
         vec = DIRECTIONS[d]
         threading.Thread(target=self._move_loop, args=(vec,),
@@ -238,19 +259,21 @@ class QtGazeMoveSession:
         self._end()
 
     def _end(self):
-        if self._ended:
-            return
-        self._ended = True
-        self.mc._gaze_move_active = False
+        # Told to the overlay before anybody can start another move, whose
+        # arrows this would take away.
+        with self._end_lock:
+            if self._ended:
+                return
+            self._ended = True
+            self.client.send({"cmd": "ring_stop"})
         if self._after is not None:
             try:
                 self.tk_root.after_cancel(self._after)
             except Exception:
                 pass
             self._after = None
-        self.client.send({"cmd": "ring_stop"})
         if self.on_done is not None:
             try:
-                self.on_done()
+                self.on_done(self)
             except Exception:
                 pass

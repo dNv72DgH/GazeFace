@@ -17,8 +17,10 @@ import time
 import tkinter
 
 import customtkinter
+import numpy as np
 from PIL import Image, ImageTk
 
+from src import camera_zoom
 from src.camera_manager import CameraManager
 from src.config_manager import ConfigManager
 from src.gui.frames.safe_disposable_frame import SafeDisposableScrollableFrame
@@ -28,6 +30,11 @@ logger = logging.getLogger("PageSelectCamera")
 
 CANVAS_WIDTH = 320
 CANVAS_HEIGHT = 240
+
+# Rate of the enlarged view (src/camera_zoom.py): steps of 0.1.
+ZOOM_STEPS = round((camera_zoom.RATE_MAX - camera_zoom.RATE_MIN) * 10)
+# Face mesh points at the top, bottom and sides of the face.
+FACE_EDGES = (10, 152, 234, 454)
 
 MAX_ROWS = 10
 # The placeholder is also what shows for a moment at start-up and on a
@@ -42,7 +49,7 @@ class PageSelectCamera(SafeDisposableScrollableFrame):
 
         # Single-column stack (title / preview / radio list) so the page
         # also fits when embedded in the Home page's half-width column.
-        self.grid_rowconfigure(MAX_ROWS + 3, weight=1)
+        self.grid_rowconfigure(MAX_ROWS + 4, weight=1)
         self.grid_columnconfigure(0, weight=1)
 
         # Top text
@@ -75,11 +82,13 @@ class PageSelectCamera(SafeDisposableScrollableFrame):
                          pady=10,
                          sticky="nw")
 
+        self._build_zoom()
+
         # Label
         self.label = customtkinter.CTkLabel(master=self,
                                             text=t("Select a Camera"))
         self.label.cget("font").configure(size=16, weight="bold")
-        self.label.grid(row=2, column=0, padx=20, pady=(10, 4), sticky="nw")
+        self.label.grid(row=3, column=0, padx=20, pady=(10, 4), sticky="nw")
 
         # Set first image. Until a frame arrives the canvas is plain black,
         # and a camera that never delivers gets a message instead (see
@@ -95,9 +104,184 @@ class PageSelectCamera(SafeDisposableScrollableFrame):
                    "app is using it."),
             fill="#FFFFFF", width=CANVAS_WIDTH - 20, justify="center",
             font=("IBM Plex Sans JP", 10, "bold"), state="hidden")
+        # The enlarged part: a white line on a black one, to be seen on
+        # any picture.
+        self.zoom_box = [
+            self.canvas.create_rectangle(0, 0, 0, 0, outline=color,
+                                         width=width, state="hidden")
+            for color, width in (("#000000", 4), ("#FFFFFF", 2))]
         self._placeholder_since = None
         self.new_photo = None
         self.latest_camera_list = []
+
+    # --- enlarged view (src/camera_zoom.py) ----------------------------- #
+
+    def _build_zoom(self):
+        """Rate: slider and number. Place: a click or drag in the picture
+        above, which shows the enlarged part as a frame."""
+        self._zoom = (camera_zoom.RATE_MIN, 0.5, 0.5)   # as shown
+        self._zoom_seen = None      # the setting it was read from
+        self._zoom_drag = None      # what it was when a drag began
+        self._zoom_setting = False  # the widgets are being written to
+
+        row = customtkinter.CTkFrame(self, fg_color="transparent")
+        row.grid(row=2, column=0, padx=20, pady=(0, 4), sticky="nw")
+        label = customtkinter.CTkLabel(row, text=t("Zoom (x)"))
+        label.cget("font").configure(size=16, weight="bold")
+        label.grid(row=0, column=0, columnspan=2, sticky="nw")
+        self.zoom_slider = customtkinter.CTkSlider(
+            row, from_=camera_zoom.RATE_MIN, to=camera_zoom.RATE_MAX,
+            number_of_steps=ZOOM_STEPS, width=240,
+            command=self._zoom_slid)
+        self.zoom_slider.grid(row=1, column=0, pady=(4, 4), sticky="w")
+        self.zoom_slider.bind("<ButtonRelease-1>", self._zoom_slid_end,
+                              add="+")
+        self.zoom_var = tkinter.StringVar()
+        self.zoom_entry = customtkinter.CTkEntry(
+            row, textvariable=self.zoom_var, width=62)
+        self.zoom_entry.grid(row=1, column=1, padx=(12, 0), sticky="w")
+        self.zoom_var.trace_add("write", self._zoom_typed)
+
+        self.canvas.bind("<Button-1>", self._place_begin)
+        self.canvas.bind("<B1-Motion>", self._place_moved)
+        self.canvas.bind("<ButtonRelease-1>", self._place_end)
+        self._zoom_show()
+
+    def _zoom_show(self, entry=True):
+        """Write the rate shown to the slider and the number."""
+        self._zoom_setting = True
+        try:
+            self.zoom_slider.set(self._zoom[0])
+            if entry:
+                self.zoom_var.set("%.1f" % self._zoom[0])
+                self.zoom_entry.configure(fg_color="white")
+        finally:
+            self._zoom_setting = False
+
+    def _zoom_load(self):
+        """Take over the setting of the camera in use when it is another
+        one, or was changed, since the last look."""
+        if self._zoom_drag is not None:
+            return
+        seen = (camera_zoom.camera(), camera_zoom.version())
+        if seen != self._zoom_seen:
+            self._zoom_seen = seen
+            zoom = camera_zoom.get()
+            if zoom != self._zoom:
+                self._zoom = zoom
+                self._zoom_show()
+
+    def _zoom_save(self):
+        camera_zoom.put(*self._zoom)
+        self._zoom_seen = None          # show what became of it
+
+    @staticmethod
+    def _face_box():
+        """The face as it is now, in fractions of the picture, or None."""
+        try:
+            from src.detectors import FaceMesh
+            points = FaceMesh().get_landmarks()
+            if points is None:
+                return None
+            xy = [(points[i].x, points[i].y) for i in FACE_EDGES]
+            return (min(p[0] for p in xy), min(p[1] for p in xy),
+                    max(p[0] for p in xy), max(p[1] for p in xy))
+        except Exception:
+            return None
+
+    def _zoom_rate(self, rate):
+        """Another rate is chosen. The place stays, unless the face would
+        be outside, or no place was chosen yet: then it is the face."""
+        _rate, x, y = self._zoom_drag or self._zoom
+        rate = camera_zoom.clamp_rate(rate)
+        if rate >= camera_zoom.RATE_ON:
+            face = self._face_box()
+            if face is not None and (
+                    not camera_zoom.known() or not camera_zoom.holds(
+                        camera_zoom.window(rate, x, y), face,
+                        camera_zoom.MARGIN_IN)):
+                x = min(1.0, max(0.0, (face[0] + face[2]) / 2))
+                y = min(1.0, max(0.0, (face[1] + face[3]) / 2))
+        self._zoom = (rate, x, y)
+
+    def _zoom_slid(self, value):
+        """The slider is pressed or dragged: used when it is let go."""
+        if self._zoom_drag is None:
+            self._zoom_drag = self._zoom
+        self._zoom_rate(round(float(value), 1))
+        self._zoom_show()
+
+    def _zoom_slid_end(self, _event):
+        if self._zoom_drag is not None:
+            self._zoom_drag = None
+            self._zoom_save()
+
+    def _zoom_typed(self, *_args):
+        if self._zoom_setting:
+            return
+        try:
+            rate = float(self.zoom_var.get().strip())
+            ok = camera_zoom.RATE_MIN <= rate <= camera_zoom.RATE_MAX
+        except ValueError:
+            ok = False
+        self.zoom_entry.configure(fg_color="white" if ok else "#ee9e9d")
+        if ok:
+            self._zoom_rate(round(rate, 1))
+            self._zoom_show(entry=False)
+            camera_zoom.put(*self._zoom)
+            self._zoom_seen = (camera_zoom.camera(), camera_zoom.version())
+
+    def _place_begin(self, event):
+        if (self._zoom[0] < camera_zoom.RATE_ON
+                or CameraManager().showing_placeholder()):
+            return
+        self._zoom_drag = self._zoom
+        self._place_moved(event)
+
+    def _place_moved(self, event):
+        if self._zoom_drag is not None:
+            self._zoom = (self._zoom[0],
+                          min(1.0, max(0.0, event.x / CANVAS_WIDTH)),
+                          min(1.0, max(0.0, event.y / CANVAS_HEIGHT)))
+
+    def _place_end(self, event):
+        if self._zoom_drag is not None:
+            self._place_moved(event)
+            self._zoom_drag = None
+            self._zoom_save()
+
+    def _show_picture(self):
+        """The whole camera picture, the enlarged part framed and the rest
+        darker."""
+        self._zoom_load()
+        picture = CameraManager().get_view()
+        if picture is None:
+            return
+        image = Image.fromarray(picture)
+        if image.size != (CANVAS_WIDTH, CANVAS_HEIGHT):
+            image = image.resize((CANVAS_WIDTH, CANVAS_HEIGHT))
+        state = "hidden"
+        if self._zoom[0] >= camera_zoom.RATE_ON:
+            x, y, w, h = camera_zoom.window(*self._zoom)
+            x0, x1 = round(x * CANVAS_WIDTH), round((x + w) * CANVAS_WIDTH)
+            y0, y1 = round(y * CANVAS_HEIGHT), round((y + h) * CANVAS_HEIGHT)
+            full = np.asarray(image)
+            dark = full // 2
+            dark[y0:y1, x0:x1] = full[y0:y1, x0:x1]
+            image = Image.fromarray(dark)
+            for box in self.zoom_box:
+                self.canvas.coords(box, max(x0, 2), max(y0, 2),
+                                   min(x1, CANVAS_WIDTH - 2),
+                                   min(y1, CANVAS_HEIGHT - 2))
+            state = "normal"
+        # Assign ref to avoid garbage collected
+        self.new_photo = ImageTk.PhotoImage(image=image)
+        self.canvas.itemconfig(self.canvas_im, image=self.new_photo,
+                               state="normal")
+        for box in self.zoom_box:
+            self.canvas.itemconfig(box, state=state)
+
+    # --- camera list ---------------------------------------------------- #
 
     def load_initial_config(self):
         """ Update radio buttons to match CameraManager
@@ -119,7 +303,7 @@ class PageSelectCamera(SafeDisposableScrollableFrame):
                                                  variable=self.radio_var,
                                                  value=cam_id)
 
-            radio.grid(row=row_i + 3, column=0, padx=30, pady=8, sticky="w")
+            radio.grid(row=row_i + 4, column=0, padx=30, pady=8, sticky="w")
             radios.append(radio)
 
         # Set radio select
@@ -156,18 +340,14 @@ class PageSelectCamera(SafeDisposableScrollableFrame):
                     self._placeholder_since = now
                 no_cam = now - self._placeholder_since >= NO_CAMERA_AFTER_S
                 self.canvas.itemconfig(self.canvas_im, state="hidden")
+                for box in self.zoom_box:
+                    self.canvas.itemconfig(box, state="hidden")
                 self.canvas.itemconfig(
                     self.no_cam_txt,
                     state=("normal" if no_cam else "hidden"))
             else:
                 self._placeholder_since = None
-                frame_rgb = CameraManager().get_raw_frame()
-                # Assign ref to avoid garbage collected
-                self.new_photo = ImageTk.PhotoImage(
-                    image=Image.fromarray(frame_rgb).resize((CANVAS_WIDTH,
-                                                             CANVAS_HEIGHT)))
-                self.canvas.itemconfig(self.canvas_im, image=self.new_photo,
-                                       state="normal")
+                self._show_picture()
                 self.canvas.itemconfig(self.no_cam_txt, state="hidden")
             self.canvas.update()
 
@@ -194,6 +374,7 @@ class PageSelectCamera(SafeDisposableScrollableFrame):
 
     def enter(self):
         super().enter()
+        self._zoom_drag = None
         self.load_initial_config()
         self.after(1, self.page_loop)
         self.after(700, self._cameras_poll)

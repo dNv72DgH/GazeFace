@@ -130,8 +130,9 @@ def save(action, on=None, keys=None):
 def _table(cfg=None):
     """{(vk, modifier bits): action} for the actions switched on."""
     tab = {}
+    from src import lite_mode
     for action, d in settings(cfg).items():
-        if not d["on"]:
+        if not d["on"] or not lite_mode.allows(action):
             continue
         mods, main = 0, None
         for k in d["keys"]:

@@ -42,6 +42,9 @@ function Log([string]$m) {
 }
 
 # Written to a temporary file and renamed, so GazeFace never reads half.
+# The rename fails while GazeFace has the file open to read it: tried again,
+# and in the end only logged, because a progress note must never stop the
+# update itself.
 function Result([string]$status, [string]$version, [string]$detail,
                 [long]$done = 0, [long]$total = 0) {
     $o = [ordered]@{
@@ -53,9 +56,24 @@ function Result([string]$status, [string]$version, [string]$detail,
         time    = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     }
     $tmp = $result + '.tmp'
-    [IO.File]::WriteAllText($tmp, ($o | ConvertTo-Json -Compress),
-                            (New-Object Text.UTF8Encoding $false))
-    Move-Item -LiteralPath $tmp -Destination $result -Force
+    # 'downloading' comes again half a second later; the others are waited
+    # for by GazeFace.
+    $tries = 50
+    if ($status -eq 'downloading') { $tries = 3 }
+    for ($i = 1; $i -le $tries; $i++) {
+        try {
+            [IO.File]::WriteAllText($tmp, ($o | ConvertTo-Json -Compress),
+                                    (New-Object Text.UTF8Encoding $false))
+            Move-Item -LiteralPath $tmp -Destination $result -Force -ErrorAction Stop
+            return
+        }
+        catch {
+            if ($i -eq $tries) {
+                try { Log "status '$status' not written: $($_.Exception.Message)" } catch {}
+            }
+            else { Start-Sleep -Milliseconds 100 }
+        }
+    }
 }
 
 function VersionOf([string]$s) {

@@ -154,51 +154,84 @@ const
 { ---- running GazeFace ---- }
 
 { PIDs of GazeFace*.exe started from the app folder. Which: 0 = all,
-  1 = the watchdog (GazeFace_Sub.exe) only, 2 = everything else. }
+  1 = the watchdog (GazeFace_Sub.exe) only, 2 = everything else.
+
+  From Windows' process list, not from WMI: after a query, a program run and
+  another query, Setup crashed as soon as it ran the next program (Windows 11
+  build 26320, December 2026), with GazeFace stopped and not replaced yet. }
+type
+  TProcessEntry = record       { PROCESSENTRY32W; Setup is a 32-bit program }
+    dwSize, cntUsage, ProcessID, DefaultHeapID, ModuleID, cntThreads,
+      ParentProcessID: DWORD;
+    PriClassBase: LongInt;
+    dwFlags: DWORD;
+    ExeFile: array [0..259] of Char;
+  end;
+
+function CreateToolhelp32Snapshot(Flags, ProcessID: DWORD): DWORD;
+  external 'CreateToolhelp32Snapshot@kernel32.dll stdcall';
+function Process32First(Snap: DWORD; var E: TProcessEntry): BOOL;
+  external 'Process32FirstW@kernel32.dll stdcall';
+function Process32Next(Snap: DWORD; var E: TProcessEntry): BOOL;
+  external 'Process32NextW@kernel32.dll stdcall';
+function OpenProcess(Access: DWORD; Inherit: BOOL; ProcessID: DWORD): DWORD;
+  external 'OpenProcess@kernel32.dll stdcall';
+function QueryFullProcessImageName(Proc, Flags: DWORD; Path: String;
+  var Size: DWORD): BOOL;
+  external 'QueryFullProcessImageNameW@kernel32.dll stdcall';
+function CloseHandle(Handle: DWORD): BOOL;
+  external 'CloseHandle@kernel32.dll stdcall';
+
 function RunningPids(Which: Integer): TArrayOfString;
 var
-  Locator, Service, Procs, P: Variant;
-  I, N, Pid: Integer;
+  E: TProcessEntry;
+  Snap, Proc, Size: DWORD;
+  N: Integer;
+  More: Boolean;
   Prefix, Path, Name: String;
 begin
   SetArrayLength(Result, 0);
   Prefix := Lowercase(AddBackslash(ExpandConstant('{app}')));
-  try
-    Locator := CreateOleObject('WbemScripting.SWbemLocator');
-    Service := Locator.ConnectServer('.', 'root\CIMV2');
-    Procs := Service.ExecQuery('SELECT ProcessId, Name, ExecutablePath ' +
-      'FROM Win32_Process WHERE Name LIKE ''GazeFace%''');
-    for I := 0 to Procs.Count - 1 do
+  Snap := CreateToolhelp32Snapshot($2, 0);     { TH32CS_SNAPPROCESS }
+  E.dwSize := 556;
+  More := Process32First(Snap, E);
+  if not More then
+    Log('Process list failed: ' + SysErrorMessage(DLLGetLastError));
+  while More do
+  begin
+    Path := '';
+    Proc := OpenProcess($1000, False, E.ProcessID);  { ..QUERY_LIMITED.. }
+    if Proc <> 0 then
     begin
-      P := Procs.ItemIndex(I);
-      if VarIsNull(P.ExecutablePath) then
-        Continue;
-      Path := P.ExecutablePath;
-      Path := Lowercase(Path);
-      Name := P.Name;
-      Name := Lowercase(Name);
-      if Pos(Prefix, Path) <> 1 then
-        Continue;
-      if (Which = 1) and (Name <> SubExe) then
-        Continue;
-      if (Which = 2) and (Name = SubExe) then
-        Continue;
+      Size := 2048;
+      SetLength(Path, Size);
+      if not QueryFullProcessImageName(Proc, 0, Path, Size) then
+        Size := 0;
+      SetLength(Path, Size);
+      CloseHandle(Proc);
+    end;
+    Path := Lowercase(Path);
+    Name := ExtractFileName(Path);
+    if (Pos(Prefix, Path) = 1) and (Pos('gazeface', Name) = 1) and
+       ((Which = 0) or ((Which = 1) = (Name = SubExe))) then
+    begin
       N := GetArrayLength(Result);
       SetArrayLength(Result, N + 1);
-      Pid := P.ProcessId;
-      Result[N] := IntToStr(Pid);
+      Result[N] := IntToStr(E.ProcessID);
     end;
-  except
-    Log('Process query failed: ' + GetExceptionMessage);
+    More := Process32Next(Snap, E);
   end;
+  CloseHandle(Snap);
 end;
 
+{ No /T: every GazeFace process is in the list itself, and the rest of the
+  tree is the apps the user opened from the launcher. }
 procedure KillPids(Pids: TArrayOfString);
 var
   I, RC: Integer;
 begin
   for I := 0 to GetArrayLength(Pids) - 1 do
-    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /PID ' + Pids[I], '',
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /PID ' + Pids[I], '',
          SW_HIDE, ewWaitUntilTerminated, RC);
 end;
 

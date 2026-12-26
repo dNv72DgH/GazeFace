@@ -214,13 +214,21 @@ class FrameSelectGesture(SafeDisposableFrame):
         # action_opt_btn intentionally stays visible (see create_divs).
         div["gesture_opt_btn"].grid_remove()
 
-    def _apply_div_ceiling(self, div, gesture_name):
+    def _apply_div_ceiling(self, div, gesture_name, units=None):
         """Point this row's threshold slider at the gesture's ceiling
-        (keeps its width, changes only its right-end value)."""
+        (keeps its width, changes only its right-end value). A threshold
+        (`units`, slider scale) outside the limits widens the range to
+        include it: showing a clamped value would hide the one in force,
+        and saving the clamped one would change the threshold while a
+        limit is still being typed (30 on the way to 3000)."""
         ceiling = gesture_ceiling(gesture_name)
         floor = gesture_floor(gesture_name)
         if floor >= ceiling:            # never a zero-length slider
             floor = SLIDER_MIN
+        if units is not None:
+            units = max(SLIDER_MIN, min(SLIDER_MAX, int(units)))
+            ceiling = max(ceiling, units)
+            floor = min(floor, units)
         div["_ceiling"] = ceiling
         div["_floor"] = floor
         try:
@@ -238,19 +246,20 @@ class FrameSelectGesture(SafeDisposableFrame):
         for div in self.divs.values():
             if div.get("selected_gesture") != gesture_name:
                 continue
-            thres = div["slider"].get() / SLIDER_FACTOR
-            ceiling = self._apply_div_ceiling(div, gesture_name)
-            units = max(div["_floor"],
-                        min(ceiling, int(round(thres * SLIDER_FACTOR))))
+            saved = ConfigManager().mouse_bindings.get(gesture_name)
+            units = (int(round(float(saved[2]) * SLIDER_FACTOR)) if saved
+                     else int(round(div["slider"].get())))
+            self._apply_div_ceiling(div, gesture_name, units)
+            units = max(div["_floor"], min(div["_ceiling"], units))
             div["slider"].set(units)
             self._set_entry_value(div, units / SLIDER_FACTOR)
 
     def set_div_active(self, div, gesture_name, thres):
         div["selected_gesture"] = gesture_name
         div["combobox"].set(t(gesture_name))
-        ceiling = self._apply_div_ceiling(div, gesture_name)
-        clamped_slider = max(div["_floor"],
-                             min(ceiling, int(thres * SLIDER_FACTOR)))
+        units = int(round(thres * SLIDER_FACTOR))
+        ceiling = self._apply_div_ceiling(div, gesture_name, units)
+        clamped_slider = max(div["_floor"], min(ceiling, units))
         div["slider"].set(clamped_slider)
         div["slider"].configure(state="normal")
         # Seed entry value without re-firing config writes.
@@ -625,7 +634,9 @@ class FrameSelectGesture(SafeDisposableFrame):
 
         # get float threshold value
         if target_gesture != "None":
-            self._apply_div_ceiling(div, target_gesture)
+            units = int(round(div["slider"].get()))
+            self._apply_div_ceiling(div, target_gesture, units)
+            div["slider"].set(units)
             div["slider"].configure(state="normal")
             div["slider"].grid()
             div["volume_bar"].grid()

@@ -1494,6 +1494,11 @@ class KeyScanDialog:
         combo a "Default" button puts back (confirmed with OK)."""
         self.on_ok = on_ok
         self._main = None
+        self._touched = set()       # modifier boxes the user clicked
+        from src.gui.panel_host import panel_host
+        host = panel_host()
+        if host is None:
+            return
         self._hotkey = bool(hotkey)
         if self._hotkey:
             try:
@@ -1501,12 +1506,9 @@ class KeyScanDialog:
                 switch_keys.pause(True)
             except Exception:
                 pass
-        from src.gui.panel_host import panel_host
-        host = panel_host()
-        if host is None:
-            return
         self._host = host
-        self._win = host.push(t("Scan key"))
+        # on_close: Back and a page change close the panel without close().
+        self._win = host.push(t("Scan key"), on_close=self._release)
         body = self._win
         customtkinter.CTkLabel(
             body, text=t("Tick modifiers, then press the main key.")).pack(
@@ -1521,7 +1523,8 @@ class KeyScanDialog:
             self._mod_vars[m] = v
             customtkinter.CTkCheckBox(
                 mrow, text=m.capitalize(), variable=v, onvalue=True,
-                offvalue=False, command=self._refresh_lbl).pack(
+                offvalue=False,
+                command=lambda mm=m: self._mod_clicked(mm)).pack(
                     side="left", padx=6)
         self.lbl = customtkinter.CTkLabel(body, text="—")
         self.lbl.cget("font").configure(size=24, weight="bold")
@@ -1548,8 +1551,13 @@ class KeyScanDialog:
         except Exception:
             pass
 
+    def _mod_clicked(self, m):
+        self._touched.add(m)
+        self._refresh_lbl()
+
     def _set_combo(self, combo):
         self._main = None
+        self._touched = set()
         for v in self._mod_vars.values():
             v.set(False)
         for k in combo or []:
@@ -1576,14 +1584,17 @@ class KeyScanDialog:
         if getattr(self, "_hotkey", False):
             from src import switch_keys
             # A switch that sends Win+Shift+J holds the modifiers itself:
-            # take them from the keyboard state, not only from the boxes
-            # (Tk's event state has no Win bit).
+            # take them from the keyboard state (Tk's event state has no
+            # Win bit). A box the user clicked stays as they left it: they
+            # cannot hold a modifier down.
             import ctypes
             gak = ctypes.windll.user32.GetAsyncKeyState
             for m, vks in (("ctrl", (0x11,)), ("shift", (0x10,)),
                            ("alt", (0x12,)), ("win", (0x5B, 0x5C))):
-                self._mod_vars[m].set(
-                    any(gak(v) & 0x8000 for v in vks))
+                if any(gak(v) & 0x8000 for v in vks):
+                    self._mod_vars[m].set(True)
+                elif m not in self._touched:
+                    self._mod_vars[m].set(False)
             if switch_keys.name_vk(self._main) is None:
                 # On Windows a Tk key event's keycode is the virtual key.
                 self._main = "vk_%02x" % (int(event.keycode) & 0xFF)
@@ -1601,7 +1612,9 @@ class KeyScanDialog:
         if combo and cb:
             cb(combo)
 
-    def close(self):
+    def _release(self):
+        """Give the keys back: resume the switch hook, stop listening.
+        However the panel closes, and more than once does no harm."""
         if getattr(self, "_hotkey", False):
             self._hotkey = False
             try:
@@ -1618,10 +1631,13 @@ class KeyScanDialog:
                 pass
         self._tl = None
         self._bind_id = None
+
+    def close(self):
+        self._release()
         h = getattr(self, "_host", None)
-        if h is not None and self._win is not None:
-            h.pop(self._win)
-        self._win = None
+        win, self._win = self._win, None
+        if h is not None and win is not None:
+            h.pop(win)
 
 
 class MouseStepDialog:

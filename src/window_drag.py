@@ -147,8 +147,10 @@ def own_caption_at(x, y, why=False):
         if int(pid.value) != os.getpid():
             return decline("not our process (%s, ours=%d)"
                            % (_describe(top), os.getpid()))
-        # Our own thread's window, so this is a direct call into the
-        # window procedure: no cross-thread wait, nothing to hang on.
+        # On the tk thread this is a direct call into the window
+        # procedure. From any other thread (macros, long press) it waits
+        # for the tk thread, so never call this holding a lock that thread
+        # may want.
         hit = int(_u.SendMessageW(top, WM_NCHITTEST, 0, _make_lparam(x, y)))
         if hit != HTCAPTION:
             return decline("hit test says %s (%d) on %s"
@@ -159,15 +161,18 @@ def own_caption_at(x, y, why=False):
         return decline("probe raised %s" % e)
 
 
-def begin(x, y):
-    """Start dragging our own window if (x, y) is on its caption.
+def begin(x, y, hwnd=None):
+    """Start dragging our own window if (x, y) is on its caption. `hwnd`:
+    what own_caption_at(x, y) has already said, for a caller holding a
+    lock (the question waits for the window's thread).
 
     True means "the drag is being handled here — do NOT press a physical
     button". False means this is an ordinary drag; the caller proceeds as
     usual.
     """
     global _state, _since
-    hwnd = own_caption_at(x, y, why=True)
+    if hwnd is None:
+        hwnd = own_caption_at(x, y, why=True)
     if not hwnd:
         return False
     rc = wintypes.RECT()
