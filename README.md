@@ -45,7 +45,6 @@ Minimum:
 - CPU: 4 cores (Intel Core i5 8th gen / AMD Ryzen 5 3000 series or better)
 - Memory: 8 GB
 - Storage: 1 GB free
-- GPU: integrated graphics with Direct3D 11 (Intel UHD 620 / AMD Radeon Vega or better)
 - Webcam: 720p, 30 fps
 
 Recommended:
@@ -54,7 +53,7 @@ Recommended:
 - Memory: 16 GB
 - A webcam that works well in your lighting
 
-Face detection runs on the CPU and keeps about one CPU thread busy. The GPU is used only to draw the on-screen overlays.
+Face detection runs on the CPU and keeps about one CPU thread busy.
 
 ## Installation
 

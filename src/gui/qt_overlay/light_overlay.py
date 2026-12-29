@@ -502,20 +502,46 @@ class TileSheet(Picture):
                 and img.height() + 2 * edge <= at.height()]
         if not todo:
             return
-        # What else is in the canvas does not matter: only the part that is
-        # new gets read.
+        # What else is in the canvas does not matter: only the parts that
+        # are new get read.
         c, g = self.ov.scratch(self.w, self.h), Rows.GAP
-        new, whole = QRect(), QRect(0, 0, self.w, self.h)
+        rooms, whole = [], QRect(0, 0, self.w, self.h)
         for _key, img, at in todo:
             room = at.adjusted(-g, -g, g, g).intersected(whole)
             p = c.painter(room)
             p.drawImage(at.x() - room.x() + edge, at.y() - room.y() + edge,
                         img)
             p.end()
-            new = new.united(room)
-        self.give(c, self.w, self.h, new)
+            rooms.append(room)
+        for part in self._apart(rooms):
+            self.give(c, self.w, self.h, part)
         for key, _img, at in todo:
             self.where[key], self.since[key] = at, Picture.last
+
+    def _apart(self, rooms):
+        """The QRects to hand over for these: as few as can be without
+        touching a picture that is there already. (One around them all, up
+        to dist342, went over the older ones between them with whatever was
+        in the canvas: icons and titles in shreds, for as long as the sheet
+        was in use. 2026-12-27.)"""
+        def one(some):
+            box = QRect()
+            for r in some:
+                box = box.united(r)
+            return box
+        old = list(self.where.values())
+
+        def free(box):
+            return not any(box.intersects(o) for o in old)
+        if free(one(rooms)):
+            return [one(rooms)]
+        rows = {}
+        for r in rooms:
+            rows.setdefault(r.bottom(), []).append(r)
+        out = []
+        for row in rows.values():
+            out += [one(row)] if free(one(row)) else row
+        return out
 
 
 class Stage:

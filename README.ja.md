@@ -45,7 +45,6 @@ GazeFace は、Web カメラだけで Windows を操作するための無料・�
 - CPU: 4 コア（Intel Core i5 第 8 世代 / AMD Ryzen 5 3000 シリーズ以上）
 - メモリ: 8 GB
 - ストレージ: 空き 1 GB
-- GPU: Direct3D 11 に対応した内蔵 GPU（Intel UHD 620 / AMD Radeon Vega 以上）
 - Web カメラ: 720p、30 fps
 
 推奨:
@@ -54,7 +53,7 @@ GazeFace は、Web カメラだけで Windows を操作するための無料・�
 - メモリ: 16 GB
 - 使う場所の明るさでよく映る Web カメラ
 
-顔の検出は CPU で行い、CPU の 1 スレッド分ほどを使い続けます。GPU は画面に重ねて表示する部分の描画にだけ使います。
+顔の検出は CPU で行い、CPU の 1 スレッド分ほどを使い続けます。
 
 ## インストール
 
