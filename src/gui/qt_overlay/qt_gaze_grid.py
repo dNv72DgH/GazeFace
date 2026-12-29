@@ -19,6 +19,7 @@ import time
 
 import numpy as np
 
+from src import lite_mode
 from src.config_manager import ConfigManager
 from src.gui.gaze_select import BLINK_STABLE_DEFAULT_MS, GazeSelector
 
@@ -61,7 +62,7 @@ def _front_exe():
     not possible: only an app that has the UIAccess flag itself can hand
     it on, and never on the sign-in screen."""
     try:
-        from src import lite_mode, ui_access
+        from src import ui_access
         if (lite_mode.ACTIVE or not getattr(sys, "frozen", False)
                 or not ui_access.active()):
             return None
@@ -336,6 +337,8 @@ class OverlayClient:
             if self.proc is not None and self.proc.poll() is None:
                 return True
             dead = self.proc is not None    # had a process that has now died
+            if dead and lite_mode.ACTIVE:
+                return False        # see lite_main._overlay
             if dead and self._light:
                 self._light_died(self.proc.returncode)
             try:
@@ -364,6 +367,17 @@ class OverlayClient:
 
     def _spawn(self):
         """Start an overlay process: (process, how it was started)."""
+        if lite_mode.ACTIVE:
+            # On the secure desktop, only the light one.
+            from src.gui.qt_overlay import overlay_process
+            self._light = True
+            cmd, cwd = _overlay_command()
+            p = overlay_process.start(
+                cmd[0], cmd[1:], cwd or os.path.dirname(cmd[0]),
+                overlay_process.launch_ourselves)
+            if p is None:
+                raise OSError("no overlay on this desktop")
+            return p, "light, secure desktop"
         backend = _app_setting("overlay_backend").lower()
         self._light = backend in ("", "light") and not self._light_broken
         p = self._start_in_front() if self._light else None

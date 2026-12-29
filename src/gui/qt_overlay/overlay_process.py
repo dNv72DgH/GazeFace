@@ -280,8 +280,99 @@ def _launch(exe, args, cwd):
     return box[0]
 
 
-def start(exe, args, cwd):
-    """Start `exe` through the shell and connect its command pipe.
+class _STARTUPINFOW(ctypes.Structure):
+    _fields_ = [("cb", wintypes.DWORD), ("lpReserved", wintypes.LPWSTR),
+                ("lpDesktop", wintypes.LPWSTR), ("lpTitle", wintypes.LPWSTR)
+                ] + [(n, wintypes.DWORD) for n in (
+                    "dwX", "dwY", "dwXSize", "dwYSize", "dwXCountChars",
+                    "dwYCountChars", "dwFillAttribute", "dwFlags")] + [
+                ("wShowWindow", wintypes.WORD),
+                ("cbReserved2", wintypes.WORD),
+                ("lpReserved2", ctypes.c_void_p),
+                ("hStdInput", wintypes.HANDLE),
+                ("hStdOutput", wintypes.HANDLE),
+                ("hStdError", wintypes.HANDLE)]
+
+
+class _PROCESS_INFORMATION(ctypes.Structure):
+    _fields_ = [("hProcess", wintypes.HANDLE), ("hThread", wintypes.HANDLE),
+                ("dwProcessId", wintypes.DWORD),
+                ("dwThreadId", wintypes.DWORD)]
+
+
+def _uiaccess_token():
+    """A copy of our own token with the UIAccess flag set, for windows in
+    front of those of the sign-in screen. Only the system account may set
+    it; OSError otherwise."""
+    k, adv = _k32(), ctypes.WinDLL("advapi32", use_last_error=True)
+    h, p = wintypes.HANDLE, ctypes.POINTER
+    adv.OpenProcessToken.argtypes = [h, wintypes.DWORD, p(h)]
+    adv.DuplicateTokenEx.argtypes = [h, wintypes.DWORD, ctypes.c_void_p,
+                                     ctypes.c_int, ctypes.c_int, p(h)]
+    adv.SetTokenInformation.argtypes = [h, ctypes.c_int, ctypes.c_void_p,
+                                        wintypes.DWORD]
+    k.GetCurrentProcess.restype = h
+    mine, new = h(), h()
+    if not adv.OpenProcessToken(h(k.GetCurrentProcess()), 0x0002 | 0x0008,
+                                ctypes.byref(mine)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        # MAXIMUM_ALLOWED, SecurityImpersonation, TokenPrimary
+        if not adv.DuplicateTokenEx(mine, 0x02000000, None, 2, 1,
+                                    ctypes.byref(new)):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        k.CloseHandle(mine)
+    on = wintypes.DWORD(1)
+    if not adv.SetTokenInformation(new, 26, ctypes.byref(on), 4):
+        err = ctypes.get_last_error()
+        k.CloseHandle(new)
+        raise ctypes.WinError(err)
+    return new
+
+
+def launch_ourselves(exe, args, cwd):
+    """Start `exe` on our own desktop without the shell, which has nobody
+    to serve it on the sign-in screen: with the UIAccess flag if we may set
+    it, else as an ordinary child."""
+    from src.restart import _Launched
+    line = subprocess.list2cmdline([exe] + list(args))
+    k = _k32()
+    try:
+        token = _uiaccess_token()
+        try:
+            adv = ctypes.WinDLL("advapi32", use_last_error=True)
+            f = adv.CreateProcessAsUserW
+            f.argtypes = [wintypes.HANDLE, wintypes.LPCWSTR, wintypes.LPWSTR,
+                          ctypes.c_void_p, ctypes.c_void_p, wintypes.BOOL,
+                          wintypes.DWORD, ctypes.c_void_p, wintypes.LPCWSTR,
+                          ctypes.POINTER(_STARTUPINFOW),
+                          ctypes.POINTER(_PROCESS_INFORMATION)]
+            si, pi = _STARTUPINFOW(), _PROCESS_INFORMATION()
+            si.cb = ctypes.sizeof(si)
+            buf = ctypes.create_unicode_buffer(line)
+            if not f(token, exe, buf, None, None, False, 0x08000000, None,
+                     cwd, ctypes.byref(si), ctypes.byref(pi)):
+                raise ctypes.WinError(ctypes.get_last_error())
+        finally:
+            k.CloseHandle(token)
+        k.CloseHandle(pi.hThread)
+        logger.info("overlay started with the UIAccess flag")
+        return _Launched(pi.dwProcessId, handle=pi.hProcess)
+    except OSError as e:
+        logger.info("overlay started without the UIAccess flag: %s", e)
+    p = subprocess.Popen([exe] + list(args), cwd=cwd,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+    h = k.OpenProcess(0x00100000 | _QUERY_LIMITED | _TERMINATE, False, p.pid)
+    if not h:
+        p.kill()
+        return None
+    return _Launched(p.pid, handle=h)
+
+
+def start(exe, args, cwd, launch=None):
+    """Start `exe` (through the shell) and connect its command pipe.
     A PipeProcess, or None if any step fails (nothing is left running)."""
     name = "%s%d-%s" % (PREFIX, os.getpid(), secrets.token_hex(8))
     h = _create_pipe(name)
@@ -289,7 +380,8 @@ def start(exe, args, cwd):
         return None
     started = proc = None
     try:
-        started = _launch(exe, list(args) + [PIPE_ARG + name], cwd)
+        started = (launch or _launch)(exe, list(args) + [PIPE_ARG + name],
+                                      cwd)
         if started is None:
             return None
         proc = PipeProcess(started.pid, started._handle, _PipeWriter(h))

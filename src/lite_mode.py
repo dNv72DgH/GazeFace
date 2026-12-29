@@ -29,7 +29,7 @@ ALLOWED_MOUSE_ACTIONS = frozenset((
     "left", "right", "middle", "double",   # clicks / press-and-hold
     "pause",                               # face control on / off
     "pointer_jump",                        # Gaze Jump
-    "gaze_move",                           # Gaze move (tk arrows)
+    "gaze_move",                           # Gaze move
     "reset",                               # pointer to screen centre
     "cycle",                               # next monitor
 ))
@@ -52,7 +52,7 @@ def filter_config(cfg) -> None:
         return
     for key in DROPPED_SETTINGS:
         cfg.pop(key, None)
-    # No GPU: Gaze move and the jump flourish take their tk paths.
+    # Off until the overlay process runs here (lite_main._overlay).
     cfg["qt_overlay"] = False
 
 

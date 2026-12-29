@@ -1233,13 +1233,12 @@ class MouseController(metaclass=Singleton):
         # away for it.
         if self._gaze_grid_active:
             return
-        # Lite mode (secure desktop) shows no effects at all.
-        try:
-            from src import lite_mode
-            if lite_mode.ACTIVE:
-                return
-        except Exception:
-            pass
+        # Lite mode (secure desktop): from the overlay process or not at
+        # all. The tk version needs a layered window.
+        from src import lite_mode
+        if lite_mode.ACTIVE and not (ConfigManager().config or {}).get(
+                "qt_overlay"):
+            return
         # Light orange for a jump that snapped onto a clickable thing.
         orange = snapped and snap_notify_enabled(
             ConfigManager().config or {})
@@ -1255,6 +1254,8 @@ class MouseController(metaclass=Singleton):
                 return
         except Exception as e:
             logger.warning("Qt jump feedback failed, using tkinter: %s", e)
+            if lite_mode.ACTIVE:
+                return
         try:
             size = 200
             win = tk.Toplevel(self._tk_root)

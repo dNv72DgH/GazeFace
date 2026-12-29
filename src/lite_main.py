@@ -20,18 +20,23 @@ allocated"). On the sign-in screen this process also runs as SYSTEM.
 So this is a separate, minimal entry point:
 
   * head tracking, gesture clicks, face control on/off, Gaze Jump, Gaze
-    move (tk arrows, no GPU), pointer reset / next monitor;
-  * one status banner - no settings window, no pages, no Qt overlay,
-    no sub-monitor, no launcher / task switcher / clipboard history, no
-    keyboard bindings;
-  * settings are read, never written;
-  * nothing is ever started as a new process, and the app never restarts
-    itself (a replacement would come up as the full app).
+    move, pointer reset / next monitor;
+  * one panel (src/gui/lite_panel.py): the state, and the thresholds with
+    their meters - no settings window, no pages, no sub-monitor, no
+    launcher / task switcher / clipboard history, no keyboard bindings;
+  * settings are read, never written. The thresholds set on the panel are
+    this copy's own (secure_thresholds.json in its own folder);
+  * no program is ever started, but for the app's own overlay process
+    (Gaze move arrows, jump ripple), which only draws; without it the
+    panel tells the direction. The app never restarts itself (a
+    replacement would come up as the full app).
 
 It leaves when its desktop is no longer the one in front (signed in,
 prompt answered).
 """
 
+import copy
+import ctypes
 import logging
 import os
 import sys
@@ -44,14 +49,7 @@ logger = logging.getLogger("Lite")
 
 TICK_MS = 16
 STATUS_MS = 500
-# Status banner, top centre: big enough to read from where the user sits.
-# Opaque and not layered - the secure desktop does not draw layered
-# windows properly.
-BANNER_W = 520
-BANNER_H = 96
-BANNER_TOP = 24
-BANNER_BG = "#202124"
-FG = "#FFFFFF"
+OVERLAY_PROOF_S = 6.0      # an overlay that cannot work here is gone by then
 # State colours: tracking / face control off / no face or camera.
 COL_OK = "#34A853"
 COL_OFF = "#9AA0A6"
@@ -124,9 +122,9 @@ class Lite:
     def __init__(self, root):
         self.root = root
         self._closing = False
-        self.dot = None
-        self.canvas = None
-        self._dot_id = None
+        self.panel = None
+        self._raised = 0.0
+        self._panel_fails = 0
 
     # ---- start / stop -------------------------------------------------- #
 
@@ -158,9 +156,14 @@ class Lite:
         # Face control on: this copy exists to be used right away.
         MouseController().set_active(True)
 
-        self._build_dot()
+        try:
+            self._build_panel(cm)
+        except Exception as e:      # the face works without it
+            logger.error("lite panel: %s", e, exc_info=e)
         self.root.after(TICK_MS, self._tick)
         self.root.after(STATUS_MS, self._status)
+        threading.Thread(target=self._overlay, name="LiteOverlay",
+                         daemon=True).start()
 
         from src import desktop_guard
         desktop_guard.watch_secure_desktop(
@@ -171,6 +174,11 @@ class Lite:
             return
         self._closing = True
         logger.info("lite: exiting")
+        if self.panel is not None:
+            try:
+                self.panel.close()
+            except Exception as e:
+                logger.error("lite panel: %s", e)
         # Hard backstop: a wedged device release must not keep a SYSTEM
         # process alive on a desktop nobody is looking at.
         threading.Thread(target=lambda: (time.sleep(4.0), os._exit(0)),
@@ -209,41 +217,95 @@ class Lite:
             logger.error("lite tick: %s", e, exc_info=e)
         self.root.after(TICK_MS, self._tick)
 
-    # ---- status banner ---------------------------------------------------- #
+    # ---- overlay ------------------------------------------------------- #
 
-    def _build_dot(self):
-        import tkinter as tk
-        sw = self.root.winfo_screenwidth()
-        top = tk.Toplevel(self.root)
-        top.overrideredirect(True)
-        top.attributes("-topmost", True)
-        top.configure(bg=BANNER_BG)
-        top.geometry("%dx%d+%d+%d" % (BANNER_W, BANNER_H,
-                                      (sw - BANNER_W) // 2, BANNER_TOP))
-        c = tk.Canvas(top, width=BANNER_W, height=BANNER_H, bg=BANNER_BG,
-                      highlightthickness=0, bd=0)
-        c.pack()
-        # A coloured bar down the left edge, the state in words beside it.
-        self._bar = c.create_rectangle(0, 0, 18, BANNER_H, fill=COL_OFF,
-                                       outline="")
-        c.create_text(40, 26, anchor="w", text="GazeFace", fill=FG,
-                      font=("Segoe UI", 16, "bold"))
-        self._state_txt = c.create_text(40, 64, anchor="w", text="",
-                                        fill=COL_OFF,
-                                        font=("Segoe UI", 22, "bold"))
-        self.dot, self.canvas = top, c
-        self._no_activate(top)
+    def _overlay(self):
+        """The overlay process, for the Gaze move arrows and the jump
+        ripple. They are sent to it only while it runs ("qt_overlay"); it
+        checks by itself that its pictures appear, and leaves if not. A
+        dead one is not replaced here. On a thread of its own."""
+        from src.config_manager import ConfigManager
+        from src.gui.qt_overlay.qt_gaze_grid import OverlayClient
+
+        def use(on):
+            cm = ConfigManager()
+            for d in (cm.config, getattr(cm, "temp_config", None)):
+                if isinstance(d, dict):
+                    d["qt_overlay"] = on
+            logger.info("lite overlay in use: %s", on)
+        try:
+            client = OverlayClient.instance()
+            if not client.ensure():
+                return
+            time.sleep(OVERLAY_PROOF_S)
+            if client.overlay_pid() is None:
+                logger.warning("the overlay does not work here")
+                return
+            use(True)
+            while not self._closing and client.overlay_pid() is not None:
+                time.sleep(0.5)
+            if not self._closing:
+                use(False)
+                logger.warning("the overlay is gone")
+        except Exception as e:
+            logger.error("lite overlay: %s", e, exc_info=e)
+
+    # ---- panel --------------------------------------------------------- #
+
+    def _build_panel(self, cm):
+        from src import paths, shape_list
+        from src.gui import lite_panel
+        from src.i18n import t
+        from src.controllers import Keybinder
+
+        store = lite_panel.Store(
+            paths.user_data_dir() / "secure_thresholds.json")
+
+        def known():
+            Keybinder().last_know_keybinds = copy.deepcopy(
+                cm.mouse_bindings | cm.keyboard_bindings)
+        th = lite_panel.Thresholds(cm, store, cm.curr_profile_name.get())
+        th.changed = known          # (the first table it has yet to see)
+        order = {v[1]: (i, k) for i, (k, v) in enumerate(
+            shape_list.available_actions.items())}
+        names = sorted(
+            (order[v[1]], shape) for shape, v in cm.mouse_bindings.items()
+            if v[1] in order and shape in shape_list.blendshape_names)
+        self.panel = lite_panel.Panel(
+            self.root, [(shape, t(key)) for (_i, key), shape in names],
+            th, store,
+            lambda: (getattr(Keybinder(), "monitor_snapshot", ()),
+                     getattr(Keybinder(), "monitor_ts", 0.0)),
+            self._following)
+        self._no_activate(self.panel.top)
+        self.root.after(lite_panel.TICK_MS, self._panel_tick)
+
+    @staticmethod
+    def _following():
+        """Does the pointer follow the face now?"""
+        from src.controllers import MouseController
+        from src.detectors import FaceMesh
+        return (bool(MouseController().is_active.get())
+                and FaceMesh().get_landmarks() is not None)
+
+    def _panel_tick(self):
+        if self._closing:
+            return
+        from src.gui import lite_panel
+        try:
+            self.panel.tick()
+            self._panel_fails = 0
+        except Exception as e:
+            self._panel_fails += 1
+            logger.error("lite panel: %s", e, exc_info=e)
+            if self._panel_fails >= 10:
+                return
+        self.root.after(lite_panel.TICK_MS, self._panel_tick)
 
     @staticmethod
     def _no_activate(top):
-        """Never take the focus from the sign-in box / UAC prompt.
-
-        Not click-through: that needs a layered window, and layered
-        windows are exactly what this desktop does not draw properly.
-        The banner is small and out of the way, so it can stay
-        clickable."""
+        """Never take the focus from the sign-in box / UAC prompt."""
         try:
-            import ctypes
             from ctypes import wintypes
             u = ctypes.WinDLL("user32", use_last_error=True)
             u.GetParent.restype = wintypes.HWND
@@ -260,27 +322,69 @@ class Lite:
             u.SetWindowLongW(hwnd, GWL_EXSTYLE,
                              ex | 0x08000000)       # WS_EX_NOACTIVATE
         except Exception as e:
-            logger.debug("status dot no-activate: %s", e)
+            logger.debug("panel no-activate: %s", e)
+
+    @staticmethod
+    def _direction():
+        """The arrow of a Gaze move whose direction is being chosen, or
+        None."""
+        from src.controllers import MouseController
+        from src.gui.lite_panel import ARROWS
+        m = MouseController()._gaze_move_session
+        try:
+            return ARROWS[m._cur_dir] if m.arrows_showing() else None
+        except AttributeError:
+            return None
 
     def _status(self):
         if self._closing:
             return
+        wait = STATUS_MS
         try:
             from src.controllers import MouseController
             from src.detectors import FaceMesh
             from src.i18n import t
+            arrow = self._direction()
             if not MouseController().is_active.get():
                 col, msg = COL_OFF, t("Face control off")
             elif FaceMesh().get_landmarks() is None:
                 col, msg = COL_NOFACE, t("Face not detected")
+            elif arrow is not None:
+                col, msg = COL_OK, "%s  %s" % (t("Gaze move"), arrow)
+                wait = 60
             else:
                 col, msg = COL_OK, t("Face control on")
-            self.canvas.itemconfig(self._bar, fill=col)
-            self.canvas.itemconfig(self._state_txt, text=msg, fill=col)
-            self.dot.attributes("-topmost", True)
+                wait = 200
+            if self.panel is not None:
+                self.panel.state(col, msg)
+                now = time.monotonic()
+                if now - self._raised >= STATUS_MS / 1000.0:
+                    self._raised = now
+                    self.panel.top.attributes("-topmost", True)
         except Exception as e:
-            logger.debug("status dot: %s", e)
-        self.root.after(STATUS_MS, self._status)
+            logger.debug("lite status: %s", e)
+        self.root.after(wait, self._status)
+
+
+def _own_temp():
+    """Temporary files (the overlay's logs) go to this copy's own folder.
+    As SYSTEM the usual place is C:\\Windows\\Temp, where anybody could
+    lay out a link for us to write through."""
+    try:
+        d = paths.user_data_dir() / "tmp"
+        d.mkdir(parents=True, exist_ok=True)
+        os.environ["TEMP"] = os.environ["TMP"] = str(d)
+    except OSError as e:
+        logger.error("no folder for temporary files: %s", e)
+
+
+def _physical_px():
+    """Real pixels, as the pointer's place and the other windows' are
+    given; without this Windows stretches the panel on a scaled screen."""
+    try:
+        ctypes.WinDLL("shcore").SetProcessDpiAwareness(2)
+    except Exception:
+        pass
 
 
 def main() -> int:
@@ -302,6 +406,9 @@ def main() -> int:
     _settings_fallback()
     _read_only_config()
     _no_restart()
+
+    _own_temp()
+    _physical_px()
 
     import tkinter as tk
     root = tk.Tk()

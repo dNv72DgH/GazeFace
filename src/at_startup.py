@@ -45,6 +45,7 @@ import logging
 import os
 import shutil
 import threading
+import time
 import winreg
 
 from src.i18n import t
@@ -268,8 +269,9 @@ def _run_elevated(script: str, timeout_s: float = 300.0) -> int:
 # Settings for the sign-in screen
 # ---------------------------------------------------------------- #
 
-def mirror_configs() -> None:
+def mirror_configs() -> bool:
     """Copy this user's settings to where the sign-in screen copy reads.
+    False if that failed.
 
     The sign-in / lock screen copy runs as SYSTEM, whose own profile
     holds no settings. It takes them from the shared copy under
@@ -279,14 +281,73 @@ def mirror_configs() -> None:
     src_dir = paths.configs_dir()
     dst_dir = paths.signin_data_dir() / "configs"
     if not (src_dir / "default.json").is_file():
-        return
+        return False
     try:
         dst_dir.mkdir(parents=True, exist_ok=True)
         shutil.copytree(src_dir, dst_dir, dirs_exist_ok=True,
-                        ignore=shutil.ignore_patterns("launcher_icons"))
+                        ignore=shutil.ignore_patterns("launcher_icons"),
+                        copy_function=_copy_whole)
         logger.info("settings copied for the sign-in screen: %s", dst_dir)
+        return True
     except Exception as e:
-        logger.error("settings copy for the sign-in screen failed: %s", e)
+        logger.error("settings copy for the sign-in screen failed: %s",
+                     str(e)[:300])
+        return False
+
+
+def _copy_whole(src, dst):
+    """Copy a file so that nobody ever reads half of it: the screen may be
+    locked at any moment, and the copy there reads these at its start.
+    Unchanged ones are left alone."""
+    try:
+        a, b = os.stat(src), os.stat(dst)
+        if (a.st_size, a.st_mtime_ns) == (b.st_size, b.st_mtime_ns):
+            return dst
+    except OSError:
+        pass
+    tmp = "%s.%d.part" % (dst, threading.get_ident())
+    shutil.copy2(src, tmp)
+    for i in range(20):
+        try:
+            os.replace(tmp, dst)
+            return dst
+        except PermissionError:         # somebody is reading it
+            if i == 19:
+                os.unlink(tmp)
+                raise
+            time.sleep(0.02)
+
+
+MIRROR_CHECK_S = 5.0
+
+
+def _settings_stamp(folder):
+    """Changes when a settings file does."""
+    out = []
+    for pat in ("*.json", "*/*.json"):
+        for p in folder.glob(pat):
+            try:
+                st = p.stat()
+                out.append((str(p), st.st_size, st.st_mtime_ns))
+            except OSError:
+                pass
+    return sorted(out)
+
+
+def keep_mirrored(stop=None) -> None:
+    """Copy the settings now and after every change, for as long as the
+    app runs (on a thread of its own). A threshold set today is then the
+    one on tonight's lock screen, not that of the last start."""
+    from src import paths
+    last = None
+    while stop is None or not stop.is_set():
+        try:
+            now = _settings_stamp(paths.configs_dir())
+            if now != last and before_signin() and mirror_configs():
+                last = now
+        except Exception as e:
+            logger.error("settings for the sign-in screen: %s", e)
+        time.sleep(MIRROR_CHECK_S)
 
 
 # ---------------------------------------------------------------- #

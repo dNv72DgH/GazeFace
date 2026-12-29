@@ -175,8 +175,7 @@ HELP_TEXTS = {
         "At sign-in (starts on the sign-in screen etc.)",
         "Starts an ultra-light version just for signing in to Windows, "
         "meant only for typing with the on-screen keyboard. Only mouse "
-        "operation, Gaze Jump and Gaze move can be used. The Gaze Jump and "
-        "Gaze move animations are not drawn."),
+        "operation, Gaze Jump and Gaze move can be used."),
     # ---- task switcher: hidden tasks ----
     "Window title": (
         "Window title",

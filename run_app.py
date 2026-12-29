@@ -594,9 +594,8 @@ if __name__ == "__main__":
     try:
         from src import at_startup as _at
         desktop_guard.set_yield_enabled(_at.any_enabled())
-        if _at.before_signin():
-            threading.Thread(target=_at.mirror_configs, daemon=True,
-                             name="signin-settings").start()
+        threading.Thread(target=_at.keep_mirrored, daemon=True,
+                         name="signin-settings").start()
     except Exception as e:
         logging.error("startup options: %s", e, exc_info=e)
 
