@@ -168,5 +168,4 @@ footer a { color: var(--muted); }
   .hero p.lead { margin-left: 0; }
   .hero .cta { justify-content: flex-start; }
   .hero .demo.short { width: 100%; margin: 0; }
-  .hero .demo.short figcaption { text-align: center; }
 }
