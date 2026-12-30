@@ -47,17 +47,19 @@
   </header>
 
   <div class="hero">
-    <img class="wordmark" src="wordmark.png" alt="" width="1504" height="244">
-    <h1>Control your PC with your face,<br>using just a webcam</h1>
-    <p class="lead">Move your head to move the pointer. Open your mouth, raise an eyebrow or close an eye to click or press keys. Gaze, head and face work together, so that people who cannot use their hands can work a computer without help, well enough to do their job.</p>
-    <div class="cta">
-      <a class="btn primary" href="https://github.com/dNv72DgH/GazeFace/releases/latest/download/GazeFace-Setup.exe">Free download</a>
-      <a class="btn secondary" href="https://github.com/dNv72DgH/GazeFace#readme">Read the manual</a>
+    <div class="hero-text">
+      <img class="wordmark" src="wordmark.png" alt="" width="1504" height="244">
+      <h1>Control your PC with your face, <br>using just a webcam</h1>
+      <p class="lead">Move your head to move the pointer. Open your mouth, raise an eyebrow or close an eye to click or press keys. Gaze, head and face work together, so that people who cannot use their hands can work a computer without help, well enough to do their job.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/dNv72DgH/GazeFace/releases/latest/download/GazeFace-Setup.exe">Free download</a>
+        <a class="btn secondary" href="https://github.com/dNv72DgH/GazeFace#readme">Read the manual</a>
+      </div>
+      <p class="note">Windows 10 / 11 (64-bit) · any ordinary webcam</p>
     </div>
-    <p class="note">Windows 10 / 11 (64-bit) · any ordinary webcam</p>
     <figure class="demo short">
-      <iframe src="https://www.youtube-nocookie.com/embed/2sqzHBde6Qs?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=2sqzHBde6Qs&amp;playsinline=1&amp;rel=0" title="GazeFace short video (captions in Japanese)" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-      <figcaption>Captions in Japanese · <a href="https://youtu.be/3g6_iSFBrsk">watch the full video (13 min)</a></figcaption>
+      <iframe src="https://www.youtube-nocookie.com/embed/cd99eCeQO6M?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=cd99eCeQO6M&amp;playsinline=1&amp;rel=0" title="GazeFace short video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <figcaption><a href="https://youtu.be/bE2uw_YMzvo">Watch the full video (10 min)</a></figcaption>
     </figure>
     <script>
       // YouTube embeds need a page URL (Referer). Opened as a local file
@@ -65,7 +67,7 @@
       if (location.protocol === "file:") {
         var f = document.querySelector(".demo.short iframe");
         var a = document.createElement("a");
-        a.className = "yt-fallback"; a.href = "https://youtube.com/shorts/2sqzHBde6Qs";
+        a.className = "yt-fallback"; a.href = "https://youtube.com/shorts/cd99eCeQO6M";
         a.textContent = "Watch the short on YouTube (it plays here once the site is online)";
         f.replaceWith(a);
       }
@@ -83,6 +85,18 @@
       <div class="card"><h3>Less tiring</h3><p>Head, face and gaze each do a little, so the strain doesn't build up in your neck or eyes. Made for long working hours.</p></div>
       <div class="card"><h3>One webcam, free</h3><p>No expensive equipment. Download it and try it right away.</p></div>
     </div>
+    <figure class="demo full">
+      <iframe src="https://www.youtube-nocookie.com/embed/bE2uw_YMzvo?playsinline=1&amp;rel=0" title="GazeFace full video" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </figure>
+    <script>
+      if (location.protocol === "file:") {
+        var f = document.querySelector(".demo.full iframe");
+        var a = document.createElement("a");
+        a.className = "yt-fallback"; a.href = "https://youtu.be/bE2uw_YMzvo";
+        a.textContent = "Watch the full video on YouTube (it plays here once the site is online)";
+        f.replaceWith(a);
+      }
+    </script>
   </section>
 
   <section id="compare">

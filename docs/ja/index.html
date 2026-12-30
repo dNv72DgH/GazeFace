@@ -33,17 +33,19 @@
   </header>
 
   <div class="hero">
-    <img class="wordmark" src="../wordmark.png" alt="" width="1504" height="244">
-    <h1>Web カメラだけで、<br>顔でパソコンを操作する</h1>
-    <p class="lead">頭の動きでマウスポインタを動かし、口を開ける・眉を上げる・目を閉じるといった表情でクリックやキー入力を行います。視線・頭・表情を組み合わせ、手や腕を使えない方が介助なしで、仕事にも使えるレベルでパソコンを操作できることを目指した無料・オープンソースのアプリです。</p>
-    <div class="cta">
-      <a class="btn primary" href="https://github.com/dNv72DgH/GazeFace/releases/latest/download/GazeFace-Setup.exe">無料ダウンロード</a>
-      <a class="btn secondary" href="https://github.com/dNv72DgH/GazeFace/blob/main/README.ja.md">説明書を読む</a>
+    <div class="hero-text">
+      <img class="wordmark" src="../wordmark.png" alt="" width="1504" height="244">
+      <h1>Web カメラだけで、<br>顔でパソコンを操作する</h1>
+      <p class="lead">頭の動きでマウスポインタを動かし、口を開ける・眉を上げる・目を閉じるといった表情でクリックやキー入力を行います。視線・頭・表情を組み合わせ、手や腕を使えない方が介助なしで、仕事にも使えるレベルでパソコンを操作できることを目指した無料・オープンソースのアプリです。</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/dNv72DgH/GazeFace/releases/latest/download/GazeFace-Setup.exe">無料ダウンロード</a>
+        <a class="btn secondary" href="https://github.com/dNv72DgH/GazeFace/blob/main/README.ja.md">説明書を読む</a>
+      </div>
+      <p class="note">Windows 10 / 11（64 ビット）・一般的な Web カメラで動作</p>
     </div>
-    <p class="note">Windows 10 / 11（64 ビット）・一般的な Web カメラで動作</p>
     <figure class="demo short">
-      <iframe src="https://www.youtube-nocookie.com/embed/2sqzHBde6Qs?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=2sqzHBde6Qs&amp;playsinline=1&amp;rel=0" title="GazeFace 紹介ショート動画" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-      <figcaption><a href="https://youtu.be/3g6_iSFBrsk">紹介動画をフルで見る（13 分）</a></figcaption>
+      <iframe src="https://www.youtube-nocookie.com/embed/6AcXA-GtYjs?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=6AcXA-GtYjs&amp;playsinline=1&amp;rel=0" title="GazeFace 紹介ショート動画" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <figcaption><a href="https://youtu.be/FXDua0HbWeY">紹介動画をフルで見る（14 分）</a></figcaption>
     </figure>
     <script>
       // YouTube embeds need a page URL (Referer). Opened as a local file
@@ -51,7 +53,7 @@
       if (location.protocol === "file:") {
         var f = document.querySelector(".demo.short iframe");
         var a = document.createElement("a");
-        a.className = "yt-fallback"; a.href = "https://youtube.com/shorts/2sqzHBde6Qs";
+        a.className = "yt-fallback"; a.href = "https://youtube.com/shorts/6AcXA-GtYjs";
         a.textContent = "ショート動画を YouTube で見る（公開後はここで再生されます）";
         f.replaceWith(a);
       }
@@ -69,6 +71,18 @@
       <div class="card"><h3>疲れにくい</h3><p>頭・表情・視線を少しずつ使うので、負担が首や目の一か所に集中しません。長時間の作業を想定しています。</p></div>
       <div class="card"><h3>Web カメラ1台・無料</h3><p>高価な専用機器は不要です。ダウンロードしてすぐに試せます。</p></div>
     </div>
+    <figure class="demo full">
+      <iframe src="https://www.youtube-nocookie.com/embed/FXDua0HbWeY?playsinline=1&amp;rel=0" title="GazeFace 紹介動画" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </figure>
+    <script>
+      if (location.protocol === "file:") {
+        var f = document.querySelector(".demo.full iframe");
+        var a = document.createElement("a");
+        a.className = "yt-fallback"; a.href = "https://youtu.be/FXDua0HbWeY";
+        a.textContent = "紹介動画を YouTube で見る（公開後はここで再生されます）";
+        f.replaceWith(a);
+      }
+    </script>
   </section>
 
   <section id="compare">

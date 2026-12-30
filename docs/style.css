@@ -88,16 +88,17 @@ figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
 }
 .demo video { aspect-ratio: 16 / 9; background: var(--surface); }
 .demo.short { max-width: 340px; }
-.demo.short .yt-fallback {
+.demo .yt-fallback {
   display: grid; place-items: center; aspect-ratio: 9 / 16; padding: 24px;
   border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
   font-weight: 700; text-align: center;
 }
-.demo.short iframe {
+.demo iframe {
   display: block; width: 100%; aspect-ratio: 9 / 16; border: 0;
   border-radius: 12px; background: var(--surface);
   box-shadow: 0 6px 24px rgba(60, 35, 10, 0.12);
 }
+.demo.full iframe, .demo.full .yt-fallback { aspect-ratio: 16 / 9; }
 .shots { display: grid; gap: 24px; grid-template-columns: 1fr 1fr; }
 .shots .wide { grid-column: 1 / -1; }
 @media (max-width: 700px) { .shots { grid-template-columns: 1fr; } }
@@ -155,3 +156,17 @@ footer a { color: var(--muted); }
 }
 
 .card p + p { margin-top: 8px; }
+
+/* On a PC: the text on the left, the short video on the right. */
+@media (min-width: 960px) {
+  .hero {
+    display: grid; grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 48px; align-items: center; text-align: left; padding-top: 24px;
+  }
+  .hero .wordmark { width: min(360px, 100%); margin-left: 0; }
+  .hero h1 { font-size: 34px; }
+  .hero p.lead { margin-left: 0; }
+  .hero .cta { justify-content: flex-start; }
+  .hero .demo.short { width: 100%; margin: 0; }
+  .hero .demo.short figcaption { text-align: center; }
+}
