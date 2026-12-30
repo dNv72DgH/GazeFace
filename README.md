@@ -239,7 +239,7 @@ The menu on the left has Home, Cursor, Mouse, Keyboard, Extensions, Bookmarks an
 
 - **Camera image and status** — the face detection state (enabled, preparing, searching, disabled, error, recovering, ...).
 - **Face control** — turns all face control on or off. While it is off, neither pointer movement nor gestures work.
-- **Sub-monitor** — a small always-on-top window that shows the live value of each bound gesture as a bar, so you can check how strongly you are making a gesture while you work.
+- **Sub-monitor** — a small round always-on-top meter that shows the live value of the gesture responding most strongly, so you can check how strongly you are making a gesture while you work.
 - **Restart** — restarts the app.
 
 ### Home
@@ -274,7 +274,7 @@ Functions you can bind:
 
 Action options (set for each click):
 
-- **Long-press mode** (off by default) — while the gesture is kept on, the function to run changes at a set interval. Much like a long press on a smartphone, this lets you give one gesture several functions and choose between them. The name of the function is shown beside the pointer; turning the gesture off runs the one shown. It works with external switches (shortcut keys) too. "Settings" has:
+- **Long-press mode** (off by default) — you can give several functions to one action, much like a long press on a smartphone. While the facial gesture is kept on, the function to run changes at a set interval. The name of the function is shown beside the pointer; turning the gesture off runs the one shown. It works with external switches (shortcut keys) too. "Settings" has:
   - **Use with real devices such as a mouse too** (off by default) — also uses long-press mode for buttons you press by hand on a mouse and the like.
   - **Function switching interval (ms)** — how long until the next function (default 1000).
   - **First click** — **When turned on**: one click is sent the moment the gesture turns on, then the functions start changing. **When turned off**: the click is sent when the gesture turns off, so there are no extra clicks.
