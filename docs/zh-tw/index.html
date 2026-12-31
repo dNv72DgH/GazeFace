@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GazeFace — 用臉部操作電腦</title>
+<meta name="description" content="GazeFace 是一款免費的開放原始碼應用程式，只需一個網路攝影機即可操作 Windows 電腦。轉動頭部移動指標，用表情點擊和輸入按鍵。">
+<meta property="og:title" content="GazeFace — 用臉部操作電腦">
+<meta property="og:description" content="只需網路攝影機即可操作 Windows 的免費開放原始碼應用程式。">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://dnv72dgh.github.io/GazeFace/wordmark.png">
+<link rel="canonical" href="https://dnv72dgh.github.io/GazeFace/zh-tw/">
+<link rel="alternate" hreflang="en" href="https://dnv72dgh.github.io/GazeFace/">
+<link rel="alternate" hreflang="ja" href="https://dnv72dgh.github.io/GazeFace/ja/">
+<link rel="alternate" hreflang="zh-CN" href="https://dnv72dgh.github.io/GazeFace/zh-cn/">
+<link rel="alternate" hreflang="zh-TW" href="https://dnv72dgh.github.io/GazeFace/zh-tw/">
+<link rel="alternate" hreflang="ko" href="https://dnv72dgh.github.io/GazeFace/ko/">
+<link rel="alternate" hreflang="es" href="https://dnv72dgh.github.io/GazeFace/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://dnv72dgh.github.io/GazeFace/pt-br/">
+<link rel="alternate" hreflang="fr" href="https://dnv72dgh.github.io/GazeFace/fr/">
+<link rel="alternate" hreflang="de" href="https://dnv72dgh.github.io/GazeFace/de/">
+<link rel="alternate" hreflang="ru" href="https://dnv72dgh.github.io/GazeFace/ru/">
+<link rel="alternate" hreflang="x-default" href="https://dnv72dgh.github.io/GazeFace/">
+<script>
+  // A choice in the language menu is remembered for the next visit.
+  try {
+    var l = new URLSearchParams(location.search).get("lang");
+    if (l) localStorage.setItem("gazeface-lang", l);
+  } catch (e) {}
+</script>
+<link rel="icon" href="../favicon.ico">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <nav>
+      <a href="#why">特色</a>
+      <a href="#features">功能</a>
+      <a href="#start">使用方法</a>
+      <a href="#faq">常見問題</a>
+      <details class="langs">
+        <summary>繁體中文</summary>
+        <div>
+          <a href="../?lang=en" hreflang="en" lang="en">English</a>
+          <a href="../ja/?lang=ja" hreflang="ja" lang="ja">日本語</a>
+          <a href="../zh-cn/?lang=zh-cn" hreflang="zh-CN" lang="zh-CN">简体中文</a>
+          <a href="../zh-tw/?lang=zh-tw" hreflang="zh-TW" lang="zh-TW" aria-current="true">繁體中文</a>
+          <a href="../ko/?lang=ko" hreflang="ko" lang="ko">한국어</a>
+          <a href="../es/?lang=es" hreflang="es" lang="es">Español</a>
+          <a href="../pt-br/?lang=pt-br" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a>
+          <a href="../fr/?lang=fr" hreflang="fr" lang="fr">Français</a>
+          <a href="../de/?lang=de" hreflang="de" lang="de">Deutsch</a>
+          <a href="../ru/?lang=ru" hreflang="ru" lang="ru">Русский</a>
+        </div>
+      </details>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div class="hero-text">
+      <img class="wordmark" src="../wordmark.png" alt="" width="1504" height="244">
+      <h1>只需網路攝影機，<br>用臉部操作電腦</h1>
+      <p class="lead">轉動頭部移動指標，張嘴、抬眉或閉眼即可點擊或按鍵。視線、頭部與表情相互配合，讓無法使用雙手的人無需他人協助也能操作電腦，並達到足以勝任工作的程度。</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/dNv72DgH/GazeFace/releases/latest/download/GazeFace-Setup.exe">免費下載</a>
+        <a class="btn secondary" href="https://github.com/dNv72DgH/GazeFace#readme">閱讀說明書（英文）</a>
+      </div>
+      <p class="note">Windows 10 / 11（64 位元）· 一般網路攝影機即可</p>
+    </div>
+    <figure class="demo short">
+      <iframe src="https://www.youtube-nocookie.com/embed/cd99eCeQO6M?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=cd99eCeQO6M&amp;playsinline=1&amp;rel=0" title="GazeFace 短影片" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </figure>
+    <script>
+      // YouTube embeds need a page URL (Referer). Opened as a local file
+      // they show a player configuration error, so link out instead.
+      if (location.protocol === "file:") {
+        var f = document.querySelector(".demo.short iframe");
+        var a = document.createElement("a");
+        a.className = "yt-fallback"; a.href = "https://youtube.com/shorts/cd99eCeQO6M";
+        a.textContent = "在 YouTube 上觀看短影片（網站上線後可在此播放）";
+        f.replaceWith(a);
+      }
+    </script>
+  </div>
+
+  <section id="why">
+    <h2>獻給不放棄工作的人</h2>
+    <p class="pitch">以往的輔助軟體大多用於溝通或學習，很少有軟體具備能讓在職人士繼續工作的<strong>足以應付實際業務的功能</strong>。GazeFace 不僅適合初學者，更為<strong>不放棄工作的人</strong>提供強力支援。</p>
+    <div class="grid">
+      <div class="card"><h3>足以應付實際業務</h3><p>可用視線呼叫按鍵與點擊組合巨集的啟動器、拖曳、快速鍵、剪貼簿記錄、視窗切換，幾乎涵蓋 Windows 的所有操作。</p></div>
+      <div class="card"><h3>不獨占指標</h3><p>與專用眼控裝置不同，它不會奪走滑鼠指標的控制權，可以與手持滑鼠或您現有的輸入裝置同時使用。</p></div>
+      <div class="card"><h3>適合多種症狀和裝置</h3><p>只要頭部或臉部能稍微活動，就能使用全部功能。即使不能，也支援外接開關，大部分功能仍可使用。</p><p>可依症狀增減所用的功能，也不會與其他輔助裝置衝突。</p></div>
+      <div class="card"><h3>操作簡單，設定豐富</h3><p>初學者和熟練使用者都適用。<br>只需把表情指派給功能。<br>靈敏度和巨集也可細部調整。</p></div>
+      <div class="card"><h3>不易疲勞</h3><p>頭部、表情和視線各分擔一點，負擔不會集中在頸部或眼睛。為長時間工作而設計。</p></div>
+      <div class="card"><h3>一個攝影機，免費</h3><p>無需昂貴的專用設備，下載後即可試用。</p></div>
+    </div>
+    <figure class="demo full">
+      <iframe src="https://www.youtube-nocookie.com/embed/bE2uw_YMzvo?playsinline=1&amp;rel=0" title="GazeFace 完整影片" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </figure>
+    <script>
+      if (location.protocol === "file:") {
+        var f = document.querySelector(".demo.full iframe");
+        var a = document.createElement("a");
+        a.className = "yt-fallback"; a.href = "https://youtu.be/bE2uw_YMzvo";
+        a.textContent = "在 YouTube 上觀看完整影片（網站上線後可在此播放）";
+        f.replaceWith(a);
+      }
+    </script>
+  </section>
+
+  <section id="compare">
+    <h2>與專用眼控裝置的差異</h2>
+    <div class="table-scroll">
+      <table class="compare">
+        <thead><tr><th scope="col"></th><th scope="col">一般的眼控裝置</th><th scope="col">GazeFace</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">所需設備</th><td>專用眼動儀</td><td class="gf">一個一般網路攝影機</td></tr>
+          <tr><th scope="row">移動指標</th><td>僅視線</td><td class="gf">視線和頭部動作</td></tr>
+          <tr><th scope="row">點擊</th><td>注視停留或外接開關</td><td class="gf">表情或按下外接開關</td></tr>
+          <tr><th scope="row">指標控制權</th><td>多數情況下只能用視線</td><td class="gf">不獨占，可與滑鼠等裝置同時使用</td></tr>
+          <tr><th scope="row">身體負擔</th><td>集中在眼睛</td><td class="gf">由頭部、表情和眼睛分擔</td></tr>
+          <tr><th scope="row">視線精確度</th><td>高</td><td class="gf">低。透過吸附到連結和按鈕、視線移動以及頭部微調，可達到接近滑鼠的精確度</td></tr>
+          <tr><th scope="row">設置</th><td>較難，位置和螢幕尺寸等限制較多</td><td class="gf">非常簡單。只要能拍到臉部，即使攝影機歪了，也仍能在一定程度上操作</td></tr>
+          <tr><th scope="row">初期費用</th><td>數百至數千美元</td><td class="gf">免費至數十美元</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="compare-note">眼控裝置因產品而異，本表僅反映一般情況。</p>
+  </section>
+
+  <section id="features">
+    <h2>功能</h2>
+    <div class="grid">
+      <div class="card"><h3>頭部追蹤</h3><p>指標跟隨頭部移動，每個方向的速度可分別設定。</p></div>
+      <div class="card"><h3>表情操作</h3><p>可將 20 多種表情指派給點擊、按兩下、拖曳、按鍵或快速鍵。</p></div>
+      <div class="card"><h3>視線跳躍</h3><p>讓指標跳到您注視的位置，並自動吸附到最近的連結或按鈕。</p></div>
+      <div class="card"><h3>轉頭滾輪模式</h3><p>轉動頭部即可轉動滑鼠滾輪，捲動頁面。</p></div>
+      <div class="card"><h3>視線啟動器</h3><p>注視全螢幕顯示的圖塊，即可執行按鍵、巨集或應用程式。還可為每個應用程式登錄圖塊，並隨正在使用的應用程式自動切換。圖塊數量可自由選擇。</p></div>
+      <div class="card"><h3>視線移動</h3><p>視線跳躍後，四周會出現箭頭；注視某個箭頭，指標就會朝該方向移動。</p></div>
+      <div class="card"><h3>視線剪貼簿記錄</h3><p>注視複製過的文字即可貼上。常用文字可以釘選。</p></div>
+      <div class="card"><h3>視線工作切換</h3><p>注視已開啟的視窗即可切換過去。</p></div>
+      <div class="card"><h3>外接開關</h3><p>可將點擊等功能指派給外接輔助開關。</p></div>
+      <div class="card"><h3>長按模式</h3><p>像智慧型手機的長按一樣，為一個動作賦予多個功能。</p></div>
+      <div class="card"><h3>登入畫面也能用</h3><p>完整版在登入畫面、鎖定畫面和使用者帳戶控制提示中也能操作。</p></div>
+      <div class="card"><h3>書籤</h3><p>把經常調整的功能集中到書籤中。</p></div>
+      <div class="card"><h3>懸浮監視窗</h3><p>始終顯示在最前面的小圓形儀表，顯示表情的反應強度，工作時也能確認自己的表情。</p></div>
+      <div class="card"><h3>設定檔</h3><p>可依使用者或場合，一次切換全部設定。</p></div>
+      <div class="card"><h3>自動復原與更新</h3><p>發生問題時自動復原，更新也只需臉部操作。</p></div>
+    </div>
+  </section>
+
+  <section id="screens">
+    <h2>畫面</h2>
+    <div class="shots">
+      <figure class="wide">
+        <img src="../media/bookmarks-zh-tw.webp" alt="書籤頁面：左鍵點擊、視線跳躍等六項功能，各自顯示表情、儀表和閾值滑桿" width="1536" height="1032" loading="lazy">
+        <figcaption>主畫面。改變表情，並視需要調整輸入閾值。</figcaption>
+      </figure>
+      <figure class="wide">
+        <img src="../media/main-arrows-zh-tw.webp" alt="GazeFace 設定視窗，視線跳躍後螢幕四周顯示八個方向的箭頭" width="1280" height="695" loading="lazy">
+        <figcaption>視線移動。視線跳躍後，四周會出現箭頭；注視某個箭頭，指標就會朝該方向移動。</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/launcher-zh-tw.webp" alt="視線啟動器：右鍵點擊、按兩下、複製、貼上、Enter 等圖塊" width="1280" height="720" loading="lazy">
+        <figcaption>視線啟動器。注視圖塊即可選擇。</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/clipboard-en.webp" alt="視線剪貼簿記錄：複製過的文字以圖塊顯示" width="1280" height="720" loading="lazy">
+        <figcaption>視線剪貼簿記錄。注視儲存的文字即可貼上。</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/task-switcher-zh-tw.webp" alt="視線工作切換：已開啟的視窗以帶圖示和標題的圖塊顯示" width="1280" height="720" loading="lazy">
+        <figcaption>視線工作切換。注視已開啟的視窗即可切換。</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/sign-in-panel-zh-tw.webp" alt="登入畫面用面板：顯示各功能的儀表和變更閾值的按鈕" width="900" height="436" loading="lazy">
+        <figcaption>登入畫面用面板。可當場調整各表情的反應難易度。</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/launcher-items-zh-tw.webp" alt="視線啟動器設定：複製、貼上、儲存等項目排列成格狀" width="1280" height="860" loading="lazy">
+        <figcaption>啟動器登錄。可自由排列項目，也可為每個應用程式分別登錄。</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/macro-zh-tw.webp" alt="按鍵巨集編輯畫面：複製、開啟檔案、貼上並儲存的範例" width="1280" height="860" loading="lazy">
+        <figcaption>按鍵巨集。依序執行按鍵、點擊、開啟檔案等操作。</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/gestures-zh-tw.webp" alt="選擇表情：嘴、眉毛和眼睛動作的清單" width="1280" height="860" loading="lazy">
+        <figcaption>選擇表情。可從 20 多種中選擇，並查看各表情的反應強度。</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/long-press-zh-tw.webp" alt="左鍵點擊的長按模式設定：依序切換的功能清單" width="1280" height="860" loading="lazy">
+        <figcaption>長按模式。把多個功能放在一個表情上。</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/keyboard-zh-tw.webp" alt="鍵盤設定：為 Enter、Ctrl+C 和 Ctrl+V 指派表情" width="1280" height="860" loading="lazy">
+        <figcaption>鍵盤。把表情指派給按鍵和快速鍵。</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/gesture-options-zh-tw.webp" alt="表情選項：靈敏度、保持時間和防誤觸設定" width="1280" height="860" loading="lazy">
+        <figcaption>表情選項。可為每個表情設定靈敏度和防誤觸。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="start">
+    <h2>使用方法</h2>
+    <ol class="steps">
+      <li>執行安裝程式，選擇<strong>完整版</strong>（建議）或<strong>標準版</strong>。</li>
+      <li>將攝影機放在能正面拍到臉部的位置，然後啟動 GazeFace。</li>
+      <li>首次啟動時會開始視線校正。請注視依序出現的綠點。</li>
+      <li>開啟<strong>臉部控制</strong>。之後即可用頭部移動指標，用表情點擊。</li>
+      <li>在「滑鼠」和「鍵盤」頁面把表情指派給操作，並調整反應強度。</li>
+    </ol>
+  </section>
+
+  <section id="editions">
+    <h2>完整版與標準版（皆免費）</h2>
+    <div class="two">
+      <div class="card">
+        <h3>完整版（建議）</h3>
+        <ul>
+          <li>在登入畫面、鎖定畫面和使用者帳戶控制提示中也能操作</li>
+          <li>可操作以系統管理員身分執行的視窗，如工作管理員</li>
+          <li>透過小型驅動程式解決登入後 Windows 有時隱藏指標的問題</li>
+          <li>幾乎所有操作都無需他人協助</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>標準版</h3>
+        <ul>
+          <li>以一般權限執行，不安裝憑證和驅動程式</li>
+          <li>無法操作系統管理員視窗和登入畫面，因此有時可能需要他人協助</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="requirements">
+    <h2>系統需求</h2>
+    <div class="two">
+      <div class="card">
+        <h3>最低配備</h3>
+        <ul>
+          <li>Windows 10 / 11（64 位元）</li>
+          <li>4 核心 CPU（第 8 代 Core i5 / Ryzen 5 3000 或更高）</li>
+          <li>8 GB 記憶體，1 GB 可用磁碟空間</li>
+          <li>網路攝影機，720p、30 fps</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>建議配備</h3>
+        <ul>
+          <li>6 核心以上的 CPU</li>
+          <li>16 GB 記憶體</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="privacy">
+    <h2>隱私</h2>
+    <ul class="plain">
+      <li>攝影機畫面只在您的電腦上處理，絕不會儲存或傳送到任何地方。</li>
+      <li>GazeFace 偵測眼睛、鼻子和嘴的位置，不辨識人臉或個人身分。</li>
+      <li>唯一的網路通訊是檢查和下載更新（GitHub）。</li>
+    </ul>
+  </section>
+
+  <section id="faq">
+    <h2>常見問題</h2>
+    <dl class="faq">
+      <dt>需要付費嗎？</dt>
+      <dd>不需要。它是採用 Apache License 2.0 的免費開放原始碼軟體。</dd>
+      <dt>需要特殊的攝影機或眼動儀嗎？</dt>
+      <dd>不需要。一般網路攝影機（720p、30 fps 以上）即可。</dd>
+      <dt>可以只用眼睛操作嗎？</dt>
+      <dd>視線可把指標帶到大致的位置，精細定位用頭部，點擊用表情。</dd>
+      <dt>可以與滑鼠或眼控裝置同時使用嗎？</dt>
+      <dd>可以。GazeFace 不獨占滑鼠指標，因此可與手持滑鼠或眼控裝置同時使用。只需開啟需要的功能。</dd>
+      <dt>偵測不到臉部。</dt>
+      <dd>請把攝影機放在能正面拍到臉部的位置，避免房間過暗或強烈逆光。其他應用程式正在使用攝影機時也無法偵測。</dd>
+      <dt>這是醫療器材嗎？</dt>
+      <dd>不是。本軟體不用於醫療目的。</dd>
+    </dl>
+  </section>
+
+  <footer>
+    <p>GazeFace — <a href="https://github.com/dNv72DgH/GazeFace">GitHub</a> · <a href="https://github.com/dNv72DgH/GazeFace/releases">Releases</a> · <a href="https://github.com/dNv72DgH/GazeFace/blob/main/LICENSE">Apache License 2.0</a></p>
+  </footer>
+</div>
+</body>
+</html>

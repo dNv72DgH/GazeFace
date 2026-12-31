@@ -12,23 +12,42 @@
 <link rel="canonical" href="https://dnv72dgh.github.io/GazeFace/">
 <link rel="alternate" hreflang="en" href="https://dnv72dgh.github.io/GazeFace/">
 <link rel="alternate" hreflang="ja" href="https://dnv72dgh.github.io/GazeFace/ja/">
+<link rel="alternate" hreflang="zh-CN" href="https://dnv72dgh.github.io/GazeFace/zh-cn/">
+<link rel="alternate" hreflang="zh-TW" href="https://dnv72dgh.github.io/GazeFace/zh-tw/">
+<link rel="alternate" hreflang="ko" href="https://dnv72dgh.github.io/GazeFace/ko/">
+<link rel="alternate" hreflang="es" href="https://dnv72dgh.github.io/GazeFace/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://dnv72dgh.github.io/GazeFace/pt-br/">
+<link rel="alternate" hreflang="fr" href="https://dnv72dgh.github.io/GazeFace/fr/">
+<link rel="alternate" hreflang="de" href="https://dnv72dgh.github.io/GazeFace/de/">
+<link rel="alternate" hreflang="ru" href="https://dnv72dgh.github.io/GazeFace/ru/">
 <link rel="alternate" hreflang="x-default" href="https://dnv72dgh.github.io/GazeFace/">
 <script>
-  // Visitors in Japan get the Japanese page. Judged in the browser (time zone
-  // or language), so no address is sent to a lookup service. Choosing
-  // "English" there comes back with ?lang=en, which is then remembered.
+  // Visitors get the page in their language: Japanese in Japan, otherwise the
+  // first language of the browser that there is a page for. Judged in the
+  // browser (time zone and language), so no address is sent to a lookup
+  // service. A choice in the language menu comes with ?lang= and is remembered.
   (function () {
     if (location.protocol === "file:") return;
-    var keep = new URLSearchParams(location.search).get("lang") === "en";
+    var pages = ["ja", "zh-cn", "zh-tw", "ko", "es", "pt-br", "fr", "de", "ru"];
+    var want = new URLSearchParams(location.search).get("lang");
     try {
-      if (keep) localStorage.setItem("gazeface-lang", "en");
-      else keep = localStorage.getItem("gazeface-lang") === "en";
+      if (want) localStorage.setItem("gazeface-lang", want);
+      else want = localStorage.getItem("gazeface-lang");
     } catch (e) {}
-    if (keep) return;
-    var zone = "";
-    try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {}
-    if (zone === "Asia/Tokyo" || zone === "Japan" || /^ja\b/i.test(navigator.language || ""))
-      location.replace("ja/" + location.hash);
+    if (want !== "en" && pages.indexOf(want) < 0) {
+      want = "";
+      var zone = "";
+      try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {}
+      if (zone === "Asia/Tokyo" || zone === "Japan") want = "ja";
+      var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
+      for (var i = 0; i < list.length && !want; i++) {
+        var l = list[i].toLowerCase(), two = l.split("-")[0];
+        if (two === "zh") want = /hant|tw|hk|mo/.test(l) ? "zh-tw" : "zh-cn";
+        else if (two === "pt") want = "pt-br";
+        else if (two === "en" || pages.indexOf(two) >= 0) want = two;
+      }
+    }
+    if (want && want !== "en") location.replace(want + "/" + location.hash);
   })();
 </script>
 <link rel="icon" href="favicon.ico">
@@ -42,7 +61,21 @@
       <a href="#features">Features</a>
       <a href="#start">Getting started</a>
       <a href="#faq">FAQ</a>
-      <a href="ja/" hreflang="ja">日本語</a>
+      <details class="langs">
+        <summary>English</summary>
+        <div>
+          <a href="./?lang=en" hreflang="en" lang="en" aria-current="true">English</a>
+          <a href="ja/?lang=ja" hreflang="ja" lang="ja">日本語</a>
+          <a href="zh-cn/?lang=zh-cn" hreflang="zh-CN" lang="zh-CN">简体中文</a>
+          <a href="zh-tw/?lang=zh-tw" hreflang="zh-TW" lang="zh-TW">繁體中文</a>
+          <a href="ko/?lang=ko" hreflang="ko" lang="ko">한국어</a>
+          <a href="es/?lang=es" hreflang="es" lang="es">Español</a>
+          <a href="pt-br/?lang=pt-br" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a>
+          <a href="fr/?lang=fr" hreflang="fr" lang="fr">Français</a>
+          <a href="de/?lang=de" hreflang="de" lang="de">Deutsch</a>
+          <a href="ru/?lang=ru" hreflang="ru" lang="ru">Русский</a>
+        </div>
+      </details>
     </nav>
   </header>
 

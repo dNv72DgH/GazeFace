@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GazeFace — Controle seu PC com o rosto</title>
+<meta name="description" content="GazeFace é um aplicativo gratuito e de código aberto que permite controlar um PC com Windows usando apenas uma webcam. Mova a cabeça para mover o ponteiro e use gestos faciais para clicar e digitar.">
+<meta property="og:title" content="GazeFace — Controle seu PC com o rosto">
+<meta property="og:description" content="Um aplicativo gratuito e de código aberto para controlar o Windows só com uma webcam.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://dnv72dgh.github.io/GazeFace/wordmark.png">
+<link rel="canonical" href="https://dnv72dgh.github.io/GazeFace/pt-br/">
+<link rel="alternate" hreflang="en" href="https://dnv72dgh.github.io/GazeFace/">
+<link rel="alternate" hreflang="ja" href="https://dnv72dgh.github.io/GazeFace/ja/">
+<link rel="alternate" hreflang="zh-CN" href="https://dnv72dgh.github.io/GazeFace/zh-cn/">
+<link rel="alternate" hreflang="zh-TW" href="https://dnv72dgh.github.io/GazeFace/zh-tw/">
+<link rel="alternate" hreflang="ko" href="https://dnv72dgh.github.io/GazeFace/ko/">
+<link rel="alternate" hreflang="es" href="https://dnv72dgh.github.io/GazeFace/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://dnv72dgh.github.io/GazeFace/pt-br/">
+<link rel="alternate" hreflang="fr" href="https://dnv72dgh.github.io/GazeFace/fr/">
+<link rel="alternate" hreflang="de" href="https://dnv72dgh.github.io/GazeFace/de/">
+<link rel="alternate" hreflang="ru" href="https://dnv72dgh.github.io/GazeFace/ru/">
+<link rel="alternate" hreflang="x-default" href="https://dnv72dgh.github.io/GazeFace/">
+<script>
+  // A choice in the language menu is remembered for the next visit.
+  try {
+    var l = new URLSearchParams(location.search).get("lang");
+    if (l) localStorage.setItem("gazeface-lang", l);
+  } catch (e) {}
+</script>
+<link rel="icon" href="../favicon.ico">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <nav>
+      <a href="#why">Por que o GazeFace</a>
+      <a href="#features">Recursos</a>
+      <a href="#start">Como começar</a>
+      <a href="#faq">Perguntas frequentes</a>
+      <details class="langs">
+        <summary>Português (Brasil)</summary>
+        <div>
+          <a href="../?lang=en" hreflang="en" lang="en">English</a>
+          <a href="../ja/?lang=ja" hreflang="ja" lang="ja">日本語</a>
+          <a href="../zh-cn/?lang=zh-cn" hreflang="zh-CN" lang="zh-CN">简体中文</a>
+          <a href="../zh-tw/?lang=zh-tw" hreflang="zh-TW" lang="zh-TW">繁體中文</a>
+          <a href="../ko/?lang=ko" hreflang="ko" lang="ko">한국어</a>
+          <a href="../es/?lang=es" hreflang="es" lang="es">Español</a>
+          <a href="../pt-br/?lang=pt-br" hreflang="pt-BR" lang="pt-BR" aria-current="true">Português (Brasil)</a>
+          <a href="../fr/?lang=fr" hreflang="fr" lang="fr">Français</a>
+          <a href="../de/?lang=de" hreflang="de" lang="de">Deutsch</a>
+          <a href="../ru/?lang=ru" hreflang="ru" lang="ru">Русский</a>
+        </div>
+      </details>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div class="hero-text">
+      <img class="wordmark" src="../wordmark.png" alt="" width="1504" height="244">
+      <h1>Controle seu PC com o rosto, <br>usando só uma webcam</h1>
+      <p class="lead">Mova a cabeça para mover o ponteiro. Abra a boca, levante uma sobrancelha ou feche um olho para clicar ou pressionar teclas. Olhar, cabeça e rosto trabalham juntos para que pessoas que não podem usar as mãos operem um computador sem ajuda, bem o bastante para fazer seu trabalho.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/dNv72DgH/GazeFace/releases/latest/download/GazeFace-Setup.exe">Baixar grátis</a>
+        <a class="btn secondary" href="https://github.com/dNv72DgH/GazeFace#readme">Ler o manual (em inglês)</a>
+      </div>
+      <p class="note">Windows 10 / 11 (64 bits) · qualquer webcam comum</p>
+    </div>
+    <figure class="demo short">
+      <iframe src="https://www.youtube-nocookie.com/embed/cd99eCeQO6M?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=cd99eCeQO6M&amp;playsinline=1&amp;rel=0" title="Vídeo curto do GazeFace" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </figure>
+    <script>
+      // YouTube embeds need a page URL (Referer). Opened as a local file
+      // they show a player configuration error, so link out instead.
+      if (location.protocol === "file:") {
+        var f = document.querySelector(".demo.short iframe");
+        var a = document.createElement("a");
+        a.className = "yt-fallback"; a.href = "https://youtube.com/shorts/cd99eCeQO6M";
+        a.textContent = "Assista ao vídeo curto no YouTube (ele será exibido aqui quando o site estiver no ar)";
+        f.replaceWith(a);
+      }
+    </script>
+  </div>
+
+  <section id="why">
+    <h2>Para quem não abre mão do trabalho</h2>
+    <p class="pitch">Até hoje, a maior parte dos softwares assistivos foi feita para comunicação ou aprendizado. Poucos têm <strong>recursos à altura do trabalho de verdade</strong> para pessoas em idade ativa que querem manter o emprego. O GazeFace ajuda iniciantes e dá um apoio forte a <strong>quem não abre mão do trabalho</strong>.</p>
+    <div class="grid">
+      <div class="card"><h3>Feito para o trabalho de verdade</h3><p>Um lançador acionado pelo olhar que executa macros de teclas e cliques, arrastar, atalhos, histórico da área de transferência e troca de janelas. Cobre quase tudo no Windows.</p></div>
+      <div class="card"><h3>Não toma conta do ponteiro</h3><p>Ao contrário dos dispositivos dedicados de rastreamento ocular, ele não tira de você o controle do ponteiro. Use junto com um mouse comum ou com os dispositivos que você já tem.</p></div>
+      <div class="card"><h3>Atende a várias condições e dispositivos</h3><p>Se você consegue mover um pouco a cabeça ou o rosto, pode usar todos os recursos. Se não consegue, acionadores externos também são aceitos, e a maioria dos recursos continua disponível.</p><p>Adicione ou retire recursos conforme sua condição. Ele não atrapalha outros dispositivos assistivos.</p></div>
+      <div class="card"><h3>Simples de usar, com muitos ajustes</h3><p>Para iniciantes e experientes.<br>Basta atribuir gestos a funções.<br>Ajuste em detalhes a sensibilidade e as macros.</p></div>
+      <div class="card"><h3>Cansa menos</h3><p>Cabeça, rosto e olhar dividem o esforço, que não se acumula no pescoço nem nos olhos. Feito para longas horas de trabalho.</p></div>
+      <div class="card"><h3>Uma webcam, grátis</h3><p>Sem equipamento caro. Baixe e experimente na hora.</p></div>
+    </div>
+    <figure class="demo full">
+      <iframe src="https://www.youtube-nocookie.com/embed/bE2uw_YMzvo?playsinline=1&amp;rel=0" title="Vídeo completo do GazeFace" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </figure>
+    <script>
+      if (location.protocol === "file:") {
+        var f = document.querySelector(".demo.full iframe");
+        var a = document.createElement("a");
+        a.className = "yt-fallback"; a.href = "https://youtu.be/bE2uw_YMzvo";
+        a.textContent = "Assista ao vídeo completo no YouTube (ele será exibido aqui quando o site estiver no ar)";
+        f.replaceWith(a);
+      }
+    </script>
+  </section>
+
+  <section id="compare">
+    <h2>O que muda em relação aos dispositivos de rastreamento ocular</h2>
+    <div class="table-scroll">
+      <table class="compare">
+        <thead><tr><th scope="col"></th><th scope="col">Dispositivo de rastreamento ocular típico</th><th scope="col">GazeFace</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Equipamento</th><td>Um rastreador ocular dedicado</td><td class="gf">Uma webcam comum</td></tr>
+          <tr><th scope="row">Mover o ponteiro</th><td>Só com o olhar</td><td class="gf">Com o olhar e a cabeça</td></tr>
+          <tr><th scope="row">Clicar</th><td>Fixar o olhar por um tempo ou usar um acionador externo</td><td class="gf">Gestos faciais ou um acionador externo</td></tr>
+          <tr><th scope="row">Controle do ponteiro</th><td>Na maioria dos casos, só com o olhar</td><td class="gf">Não é tomado de você; funciona junto com o mouse e outros dispositivos</td></tr>
+          <tr><th scope="row">Esforço</th><td>Recai sobre os olhos</td><td class="gf">Dividido entre cabeça, rosto e olhos</td></tr>
+          <tr><th scope="row">Precisão do olhar</th><td>Alta</td><td class="gf">Baixa. O encaixe em links e botões, o movimento com o olhar e o ajuste fino com a cabeça alcançam uma precisão próxima à do mouse</td></tr>
+          <tr><th scope="row">Instalação</th><td>Mais difícil, com muitas limitações, como posição e tamanho do monitor</td><td class="gf">Muito fácil. Enquanto o rosto estiver visível, continua funcionando até certo ponto mesmo com a câmera inclinada</td></tr>
+          <tr><th scope="row">Custo inicial</th><td>De centenas a milhares de dólares</td><td class="gf">De zero a algumas dezenas de dólares</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="compare-note">Os dispositivos de rastreamento ocular variam conforme o produto. A tabela mostra o quadro geral.</p>
+  </section>
+
+  <section id="features">
+    <h2>Recursos</h2>
+    <div class="grid">
+      <div class="card"><h3>Rastreamento da cabeça</h3><p>O ponteiro acompanha a cabeça, com uma velocidade para cada direção.</p></div>
+      <div class="card"><h3>Gestos faciais</h3><p>Atribua mais de 20 expressões a cliques, cliques duplos, arrastar, teclas ou atalhos.</p></div>
+      <div class="card"><h3>Salto com o olhar</h3><p>Leva o ponteiro para onde você está olhando. Ele se encaixa no link ou botão mais próximo.</p></div>
+      <div class="card"><h3>Modo roda girando a cabeça</h3><p>Gire a cabeça para mover a roda do mouse e rolar páginas.</p></div>
+      <div class="card"><h3>Lançador com o olhar</h3><p>Olhe para os blocos em tela cheia para executar teclas, macros ou aplicativos. Você também pode registrar blocos para cada aplicativo, e eles mudam automaticamente conforme o que está em uso. Escolha quantos blocos são exibidos.</p></div>
+      <div class="card"><h3>Movimento com o olhar</h3><p>Depois de um salto com o olhar, aparecem setas ao redor; olhe para uma delas para mover o ponteiro naquela direção.</p></div>
+      <div class="card"><h3>Histórico da área de transferência</h3><p>Olhe para um texto copiado para colá-lo. Fixe os textos que você usa sempre.</p></div>
+      <div class="card"><h3>Alternador de tarefas</h3><p>Olhe para uma janela aberta para mudar para ela.</p></div>
+      <div class="card"><h3>Acionadores externos</h3><p>Atribua cliques e outras funções a um acionador assistivo externo.</p></div>
+      <div class="card"><h3>Modo de toque longo</h3><p>Dê várias funções a uma só ação, como o toque longo no celular.</p></div>
+      <div class="card"><h3>Funciona na tela de entrada</h3><p>A edição completa também funciona na tela de entrada, na tela de bloqueio e nos avisos do Controle de Conta de Usuário.</p></div>
+      <div class="card"><h3>Favoritos</h3><p>Reúna em Favoritos as funções que você ajusta com frequência.</p></div>
+      <div class="card"><h3>Submonitor</h3><p>Um pequeno medidor redondo, sempre à frente, mostra a intensidade da resposta do seu gesto, para você conferir sua expressão enquanto trabalha.</p></div>
+      <div class="card"><h3>Perfis</h3><p>Troque todos os ajustes de uma vez para pessoas ou situações diferentes.</p></div>
+      <div class="card"><h3>Recuperação automática e atualizações</h3><p>Recupera-se sozinho quando algo dá errado e é atualizado só com o controle facial.</p></div>
+    </div>
+  </section>
+
+  <section id="screens">
+    <h2>Capturas de tela</h2>
+    <div class="shots">
+      <figure class="wide">
+        <img src="../media/bookmarks-pt-br.webp" alt="A página Favoritos: seis funções, como clique esquerdo e salto com o olhar, cada uma com seu gesto, medidor e controle de limiar" width="1536" height="1032" loading="lazy">
+        <figcaption>A tela principal. Mude sua expressão e ajuste os limiares de entrada conforme necessário.</figcaption>
+      </figure>
+      <figure class="wide">
+        <img src="../media/main-arrows-pt-br.webp" alt="A janela de ajustes do GazeFace, com oito setas de direção ao redor da tela depois de um salto com o olhar" width="1280" height="695" loading="lazy">
+        <figcaption>Movimento com o olhar. Depois de um salto, aparecem setas ao redor; olhe para uma delas para mover o ponteiro naquela direção.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/launcher-pt-br.webp" alt="Lançador com o olhar: blocos para clique direito, clique duplo, copiar, colar, Enter e mais" width="1280" height="720" loading="lazy">
+        <figcaption>Lançador com o olhar. Escolha um bloco olhando para ele.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/clipboard-en.webp" alt="Histórico da área de transferência: textos copiados exibidos como blocos" width="1280" height="720" loading="lazy">
+        <figcaption>Histórico da área de transferência. Olhe para um texto salvo para colá-lo.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/task-switcher-pt-br.webp" alt="Alternador de tarefas: janelas abertas exibidas como blocos com ícones e títulos" width="1280" height="720" loading="lazy">
+        <figcaption>Alternador de tarefas. Olhe para uma janela aberta para mudar para ela.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/sign-in-panel-pt-br.webp" alt="O painel para a tela de entrada: um medidor para cada função e botões para mudar o limiar" width="900" height="436" loading="lazy">
+        <figcaption>O painel para a tela de entrada. Ajuste ali mesmo a facilidade com que cada gesto responde.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/launcher-items-pt-br.webp" alt="Ajustes do lançador: itens como copiar, colar e salvar em uma grade" width="1280" height="860" loading="lazy">
+        <figcaption>Registro do lançador. Organize os itens livremente e registre-os também para cada aplicativo.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/macro-pt-br.webp" alt="O editor de macros de teclas: um exemplo que copia, abre um arquivo, cola e salva" width="1280" height="860" loading="lazy">
+        <figcaption>Macro de teclas. Executa em ordem teclas, cliques, abertura de arquivos e mais.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/gestures-pt-br.webp" alt="Escolha de um gesto: lista de movimentos da boca, das sobrancelhas e dos olhos" width="1280" height="860" loading="lazy">
+        <figcaption>Escolha de um gesto. Escolha entre mais de 20 e veja a intensidade da resposta de cada um.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/long-press-pt-br.webp" alt="Ajustes do modo de toque longo para o clique esquerdo: a lista de funções que ele percorre" width="1280" height="860" loading="lazy">
+        <figcaption>Modo de toque longo. Coloque várias funções em um só gesto.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/keyboard-pt-br.webp" alt="Ajustes do teclado: gestos atribuídos a Enter, Ctrl+C e Ctrl+V" width="1280" height="860" loading="lazy">
+        <figcaption>Teclado. Atribua gestos a teclas e atalhos.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/gesture-options-pt-br.webp" alt="Opções de gesto: sensibilidade, tempo de retenção e ajustes contra entradas acidentais" width="1280" height="860" loading="lazy">
+        <figcaption>Opções de gesto. Defina a sensibilidade e a proteção contra entradas acidentais de cada gesto.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="start">
+    <h2>Como começar</h2>
+    <ol class="steps">
+      <li>Execute o instalador e escolha a <strong>edição completa</strong> (recomendada) ou a <strong>edição padrão</strong>.</li>
+      <li>Posicione a webcam para que ela veja seu rosto de frente e inicie o GazeFace.</li>
+      <li>Na primeira vez, começa a calibração do olhar. Olhe para cada ponto verde que aparecer.</li>
+      <li>Ative <strong>Controle</strong>. Agora a cabeça move o ponteiro e suas expressões clicam.</li>
+      <li>Nas páginas Mouse e Teclado, atribua expressões a ações e ajuste a intensidade da resposta.</li>
+    </ol>
+  </section>
+
+  <section id="editions">
+    <h2>Edição completa e edição padrão (ambas gratuitas)</h2>
+    <div class="two">
+      <div class="card">
+        <h3>Edição completa (recomendada)</h3>
+        <ul>
+          <li>Funciona na tela de entrada, na tela de bloqueio e nos avisos do Controle de Conta de Usuário</li>
+          <li>Controla janelas executadas como administrador, como o Gerenciador de Tarefas</li>
+          <li>Um pequeno driver corrige o ponteiro que o Windows às vezes oculta após a entrada</li>
+          <li>Quase tudo pode ser feito sem ajuda</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Edição padrão</h3>
+        <ul>
+          <li>Roda com permissões normais; nenhum certificado ou driver é instalado</li>
+          <li>Não controla janelas de administrador nem a tela de entrada, então às vezes você pode precisar de ajuda</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="requirements">
+    <h2>Requisitos</h2>
+    <div class="two">
+      <div class="card">
+        <h3>Mínimos</h3>
+        <ul>
+          <li>Windows 10 / 11 (64 bits)</li>
+          <li>CPU de 4 núcleos (Core i5 de 8ª geração / Ryzen 5 3000 ou superior)</li>
+          <li>8 GB de RAM, 1 GB de espaço livre em disco</li>
+          <li>Webcam de 720p a 30 fps</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Recomendados</h3>
+        <ul>
+          <li>CPU de 6 núcleos ou mais</li>
+          <li>16 GB de RAM</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="privacy">
+    <h2>Privacidade</h2>
+    <ul class="plain">
+      <li>As imagens da câmera são processadas apenas no seu PC. Nunca são salvas nem enviadas a lugar algum.</li>
+      <li>O GazeFace localiza a posição dos olhos, do nariz e da boca. Ele não reconhece nem identifica rostos.</li>
+      <li>O único tráfego de rede é a verificação e o download de atualizações (GitHub).</li>
+    </ul>
+  </section>
+
+  <section id="faq">
+    <h2>Perguntas frequentes</h2>
+    <dl class="faq">
+      <dt>Custa alguma coisa?</dt>
+      <dd>Não. É gratuito e de código aberto, sob a licença Apache 2.0.</dd>
+      <dt>Preciso de uma câmera especial ou de um rastreador ocular?</dt>
+      <dd>Não. Uma webcam comum (720p, 30 fps ou superior) é suficiente.</dd>
+      <dt>Posso usar só com os olhos?</dt>
+      <dd>O olhar leva o ponteiro mais ou menos ao lugar certo. O ajuste fino é feito com a cabeça e os cliques, com as expressões.</dd>
+      <dt>Posso usar com um mouse ou um dispositivo de rastreamento ocular?</dt>
+      <dd>Sim. O GazeFace não toma conta do ponteiro, então funciona junto com um mouse comum ou um dispositivo de rastreamento ocular. Ative só os recursos de que precisa.</dd>
+      <dt>Meu rosto não é detectado.</dt>
+      <dd>Posicione a câmera para que ela veja seu rosto de frente e evite ambientes escuros ou contraluz forte. Também não funciona se outro aplicativo estiver usando a câmera.</dd>
+      <dt>É um dispositivo médico?</dt>
+      <dd>Não. Não se destina a uso médico.</dd>
+    </dl>
+  </section>
+
+  <footer>
+    <p>GazeFace — <a href="https://github.com/dNv72DgH/GazeFace">GitHub</a> · <a href="https://github.com/dNv72DgH/GazeFace/releases">Releases</a> · <a href="https://github.com/dNv72DgH/GazeFace/blob/main/LICENSE">Apache License 2.0</a></p>
+  </footer>
+</div>
+</body>
+</html>

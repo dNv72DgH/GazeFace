@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GazeFace — управление компьютером с помощью лица</title>
+<meta name="description" content="GazeFace — бесплатная программа с открытым исходным кодом, которая позволяет управлять компьютером с Windows с помощью одной лишь веб-камеры. Двигайте головой, чтобы перемещать указатель, а мимикой щёлкайте и нажимайте клавиши.">
+<meta property="og:title" content="GazeFace — управление компьютером с помощью лица">
+<meta property="og:description" content="Бесплатная программа с открытым исходным кодом для управления Windows с помощью веб-камеры.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://dnv72dgh.github.io/GazeFace/wordmark.png">
+<link rel="canonical" href="https://dnv72dgh.github.io/GazeFace/ru/">
+<link rel="alternate" hreflang="en" href="https://dnv72dgh.github.io/GazeFace/">
+<link rel="alternate" hreflang="ja" href="https://dnv72dgh.github.io/GazeFace/ja/">
+<link rel="alternate" hreflang="zh-CN" href="https://dnv72dgh.github.io/GazeFace/zh-cn/">
+<link rel="alternate" hreflang="zh-TW" href="https://dnv72dgh.github.io/GazeFace/zh-tw/">
+<link rel="alternate" hreflang="ko" href="https://dnv72dgh.github.io/GazeFace/ko/">
+<link rel="alternate" hreflang="es" href="https://dnv72dgh.github.io/GazeFace/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://dnv72dgh.github.io/GazeFace/pt-br/">
+<link rel="alternate" hreflang="fr" href="https://dnv72dgh.github.io/GazeFace/fr/">
+<link rel="alternate" hreflang="de" href="https://dnv72dgh.github.io/GazeFace/de/">
+<link rel="alternate" hreflang="ru" href="https://dnv72dgh.github.io/GazeFace/ru/">
+<link rel="alternate" hreflang="x-default" href="https://dnv72dgh.github.io/GazeFace/">
+<script>
+  // A choice in the language menu is remembered for the next visit.
+  try {
+    var l = new URLSearchParams(location.search).get("lang");
+    if (l) localStorage.setItem("gazeface-lang", l);
+  } catch (e) {}
+</script>
+<link rel="icon" href="../favicon.ico">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <nav>
+      <a href="#why">Почему GazeFace</a>
+      <a href="#features">Возможности</a>
+      <a href="#start">Начало работы</a>
+      <a href="#faq">Вопросы и ответы</a>
+      <details class="langs">
+        <summary>Русский</summary>
+        <div>
+          <a href="../?lang=en" hreflang="en" lang="en">English</a>
+          <a href="../ja/?lang=ja" hreflang="ja" lang="ja">日本語</a>
+          <a href="../zh-cn/?lang=zh-cn" hreflang="zh-CN" lang="zh-CN">简体中文</a>
+          <a href="../zh-tw/?lang=zh-tw" hreflang="zh-TW" lang="zh-TW">繁體中文</a>
+          <a href="../ko/?lang=ko" hreflang="ko" lang="ko">한국어</a>
+          <a href="../es/?lang=es" hreflang="es" lang="es">Español</a>
+          <a href="../pt-br/?lang=pt-br" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a>
+          <a href="../fr/?lang=fr" hreflang="fr" lang="fr">Français</a>
+          <a href="../de/?lang=de" hreflang="de" lang="de">Deutsch</a>
+          <a href="../ru/?lang=ru" hreflang="ru" lang="ru" aria-current="true">Русский</a>
+        </div>
+      </details>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div class="hero-text">
+      <img class="wordmark" src="../wordmark.png" alt="" width="1504" height="244">
+      <h1>Управляйте ПК лицом: <br>нужна только веб-камера</h1>
+      <p class="lead">Двигайте головой, чтобы перемещать указатель. Откройте рот, поднимите бровь или закройте глаз, чтобы щёлкнуть или нажать клавишу. Взгляд, голова и мимика работают вместе, чтобы люди, которые не могут пользоваться руками, управляли компьютером без посторонней помощи — достаточно хорошо, чтобы работать по профессии.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/dNv72DgH/GazeFace/releases/latest/download/GazeFace-Setup.exe">Скачать бесплатно</a>
+        <a class="btn secondary" href="https://github.com/dNv72DgH/GazeFace#readme">Руководство (на английском)</a>
+      </div>
+      <p class="note">Windows 10 / 11 (64-разрядная) · любая обычная веб-камера</p>
+    </div>
+    <figure class="demo short">
+      <iframe src="https://www.youtube-nocookie.com/embed/cd99eCeQO6M?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=cd99eCeQO6M&amp;playsinline=1&amp;rel=0" title="Короткое видео о GazeFace" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </figure>
+    <script>
+      // YouTube embeds need a page URL (Referer). Opened as a local file
+      // they show a player configuration error, so link out instead.
+      if (location.protocol === "file:") {
+        var f = document.querySelector(".demo.short iframe");
+        var a = document.createElement("a");
+        a.className = "yt-fallback"; a.href = "https://youtube.com/shorts/cd99eCeQO6M";
+        a.textContent = "Смотреть короткое видео на YouTube (оно будет воспроизводиться здесь, когда сайт откроется)";
+        f.replaceWith(a);
+      }
+    </script>
+  </div>
+
+  <section id="why">
+    <h2>Для тех, кто не отказывается от работы</h2>
+    <p class="pitch">До сих пор большинство вспомогательных программ создавалось для общения или обучения. Лишь немногие имеют <strong>функции, которых требует настоящая работа</strong>, для людей трудоспособного возраста, желающих сохранить своё дело. GazeFace помогает новичкам и всерьёз поддерживает <strong>тех, кто не отказывается от работы</strong>.</p>
+    <div class="grid">
+      <div class="card"><h3>Создан для настоящей работы</h3><p>Лаунчер, который взглядом запускает макросы из клавиш и щелчков, перетаскивание, сочетания клавиш, история буфера обмена и переключение окон. Доступно почти всё, что есть в Windows.</p></div>
+      <div class="card"><h3>Не захватывает указатель</h3><p>В отличие от специальных устройств управления взглядом, он не отнимает у вас управление указателем мыши. Используйте его вместе с обычной мышью или уже имеющимися устройствами ввода.</p></div>
+      <div class="card"><h3>Подходит для разных состояний и устройств</h3><p>Если вы можете хотя бы немного двигать головой или лицом, вам доступны все функции. Если нет, поддерживаются и внешние кнопки, поэтому большинство функций всё равно доступно.</p><p>Добавляйте или убирайте функции в зависимости от состояния. Другим вспомогательным устройствам он не мешает.</p></div>
+      <div class="card"><h3>Прост в использовании, много настроек</h3><p>И для новичков, и для опытных.<br>Просто назначьте жесты функциям.<br>Чувствительность и макросы настраиваются точно.</p></div>
+      <div class="card"><h3>Меньше утомляет</h3><p>Голова, мимика и взгляд делят нагрузку, и она не накапливается в шее или глазах. Рассчитан на долгую работу.</p></div>
+      <div class="card"><h3>Одна веб-камера, бесплатно</h3><p>Дорогое оборудование не нужно. Скачайте и сразу попробуйте.</p></div>
+    </div>
+    <figure class="demo full">
+      <iframe src="https://www.youtube-nocookie.com/embed/bE2uw_YMzvo?playsinline=1&amp;rel=0" title="Полное видео о GazeFace" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </figure>
+    <script>
+      if (location.protocol === "file:") {
+        var f = document.querySelector(".demo.full iframe");
+        var a = document.createElement("a");
+        a.className = "yt-fallback"; a.href = "https://youtu.be/bE2uw_YMzvo";
+        a.textContent = "Смотреть полное видео на YouTube (оно будет воспроизводиться здесь, когда сайт откроется)";
+        f.replaceWith(a);
+      }
+    </script>
+  </section>
+
+  <section id="compare">
+    <h2>Чем он отличается от специальных устройств управления взглядом</h2>
+    <div class="table-scroll">
+      <table class="compare">
+        <thead><tr><th scope="col"></th><th scope="col">Обычное устройство управления взглядом</th><th scope="col">GazeFace</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Оборудование</th><td>Специальный айтрекер</td><td class="gf">Одна обычная веб-камера</td></tr>
+          <tr><th scope="row">Перемещение указателя</th><td>Только взгляд</td><td class="gf">Взгляд и движения головы</td></tr>
+          <tr><th scope="row">Щелчки</th><td>Задержка взгляда или внешняя кнопка</td><td class="gf">Мимика или нажатие внешней кнопки</td></tr>
+          <tr><th scope="row">Управление указателем</th><td>Как правило, только взглядом</td><td class="gf">Не захватывается; работает вместе с мышью и другими устройствами</td></tr>
+          <tr><th scope="row">Нагрузка</th><td>Ложится на глаза</td><td class="gf">Распределена между головой, лицом и глазами</td></tr>
+          <tr><th scope="row">Точность взгляда</th><td>Высокая</td><td class="gf">Низкая. Притягивание к ссылкам и кнопкам, перемещение взглядом и точная подстройка головой дают точность, близкую к мыши</td></tr>
+          <tr><th scope="row">Установка</th><td>Сложнее, много ограничений, например положение и размер монитора</td><td class="gf">Очень простая. Пока лицо в кадре, программа в какой-то мере работает, даже если камера стоит криво</td></tr>
+          <tr><th scope="row">Начальные затраты</th><td>От сотен до тысяч долларов США</td><td class="gf">От нуля до нескольких десятков долларов США</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="compare-note">Устройства управления взглядом различаются. Таблица показывает общую картину.</p>
+  </section>
+
+  <section id="features">
+    <h2>Возможности</h2>
+    <div class="grid">
+      <div class="card"><h3>Отслеживание головы</h3><p>Указатель следует за головой; скорость задаётся отдельно для каждого направления.</p></div>
+      <div class="card"><h3>Мимические жесты</h3><p>Назначьте более 20 выражений лица на щелчки, двойные щелчки, перетаскивание, клавиши или сочетания клавиш.</p></div>
+      <div class="card"><h3>Прыжок взглядом</h3><p>Указатель переносится туда, куда вы смотрите, и притягивается к ближайшей ссылке или кнопке.</p></div>
+      <div class="card"><h3>Режим колеса поворотом головы</h3><p>Поворачивайте голову, чтобы вращать колесо мыши и прокручивать страницы.</p></div>
+      <div class="card"><h3>Лаунчер взглядом</h3><p>Смотрите на плитки во весь экран, чтобы запускать клавиши, макросы или программы. Можно создать плитки и для отдельных программ: они переключаются автоматически вместе с используемой программой. Количество плиток выбираете вы.</p></div>
+      <div class="card"><h3>Перемещение взглядом</h3><p>После прыжка взглядом вокруг появляются стрелки; посмотрите на одну из них, чтобы сдвинуть указатель в эту сторону.</p></div>
+      <div class="card"><h3>История буфера обмена</h3><p>Посмотрите на скопированный текст, чтобы вставить его. Часто используемый текст можно закрепить.</p></div>
+      <div class="card"><h3>Переключатель окон</h3><p>Посмотрите на открытое окно, чтобы перейти к нему.</p></div>
+      <div class="card"><h3>Внешние кнопки</h3><p>Назначьте щелчки и другие функции внешней вспомогательной кнопке.</p></div>
+      <div class="card"><h3>Режим долгого нажатия</h3><p>Назначьте одному действию несколько функций, как при долгом нажатии на смартфоне.</p></div>
+      <div class="card"><h3>Работает при входе в систему</h3><p>Полная версия работает также на экране входа, экране блокировки и в запросах контроля учётных записей.</p></div>
+      <div class="card"><h3>Закладки</h3><p>Соберите в закладках функции, которые часто настраиваете.</p></div>
+      <div class="card"><h3>Субмонитор</h3><p>Маленький круглый индикатор, всегда поверх окон, показывает силу отклика жеста, чтобы вы могли следить за мимикой во время работы.</p></div>
+      <div class="card"><h3>Профили</h3><p>Переключайте сразу все настройки для разных людей или ситуаций.</p></div>
+      <div class="card"><h3>Самовосстановление и обновления</h3><p>Сам восстанавливается при сбоях, а обновить его можно только с помощью лица.</p></div>
+    </div>
+  </section>
+
+  <section id="screens">
+    <h2>Снимки экрана</h2>
+    <div class="shots">
+      <figure class="wide">
+        <img src="../media/bookmarks-ru.webp" alt="Страница «Закладки»: шесть функций, например левый щелчок и прыжок взглядом, у каждой — жест, индикатор и ползунок порога" width="1536" height="1032" loading="lazy">
+        <figcaption>Главный экран. Меняйте выражение лица и при необходимости настраивайте пороги срабатывания.</figcaption>
+      </figure>
+      <figure class="wide">
+        <img src="../media/main-arrows-ru.webp" alt="Окно настроек GazeFace и восемь стрелок по краям экрана после прыжка взглядом" width="1280" height="695" loading="lazy">
+        <figcaption>Перемещение взглядом. После прыжка вокруг появляются стрелки; посмотрите на одну из них, чтобы сдвинуть указатель в эту сторону.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/launcher-ru.webp" alt="Лаунчер взглядом: плитки для правого щелчка, двойного щелчка, копирования, вставки, Enter и других действий" width="1280" height="720" loading="lazy">
+        <figcaption>Лаунчер взглядом. Выберите плитку, посмотрев на неё.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/clipboard-en.webp" alt="История буфера обмена: скопированные тексты показаны плитками" width="1280" height="720" loading="lazy">
+        <figcaption>История буфера обмена. Посмотрите на сохранённый текст, чтобы вставить его.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/task-switcher-ru.webp" alt="Переключатель окон: открытые окна показаны плитками со значками и заголовками" width="1280" height="720" loading="lazy">
+        <figcaption>Переключатель окон. Посмотрите на открытое окно, чтобы перейти к нему.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/sign-in-panel-ru.webp" alt="Панель для экрана входа: индикатор для каждой функции и кнопки изменения порога" width="900" height="436" loading="lazy">
+        <figcaption>Панель для экрана входа. Прямо там настройте, насколько легко срабатывает каждый жест.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/launcher-items-ru.webp" alt="Настройки лаунчера: элементы «Копировать», «Вставить», «Сохранить» и другие в сетке" width="1280" height="860" loading="lazy">
+        <figcaption>Элементы лаунчера. Располагайте их как угодно и создавайте отдельно для каждой программы.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/macro-ru.webp" alt="Редактор макросов клавиш: пример, который копирует, открывает файл, вставляет и сохраняет" width="1280" height="860" loading="lazy">
+        <figcaption>Макрос клавиш. Выполняет по порядку нажатия клавиш, щелчки, открытие файлов и другое.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/gestures-ru.webp" alt="Выбор жеста: список движений рта, бровей и глаз" width="1280" height="860" loading="lazy">
+        <figcaption>Выбор жеста. Выберите из более чем 20 и посмотрите силу отклика каждого.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/long-press-ru.webp" alt="Настройки режима долгого нажатия для левого щелчка: список сменяющихся функций" width="1280" height="860" loading="lazy">
+        <figcaption>Режим долгого нажатия. Назначьте несколько функций одному жесту.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/keyboard-ru.webp" alt="Настройки клавиатуры: жесты назначены на Enter, Ctrl+C и Ctrl+V" width="1280" height="860" loading="lazy">
+        <figcaption>Клавиатура. Назначайте жесты на клавиши и сочетания клавиш.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/gesture-options-ru.webp" alt="Опции жеста: чувствительность, время удержания и защита от случайного ввода" width="1280" height="860" loading="lazy">
+        <figcaption>Опции жеста. Настройте чувствительность и защиту от случайного ввода для каждого жеста.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="start">
+    <h2>Начало работы</h2>
+    <ol class="steps">
+      <li>Запустите установщик и выберите <strong>полную версию</strong> (рекомендуется) или <strong>стандартную версию</strong>.</li>
+      <li>Поставьте веб-камеру так, чтобы она видела лицо спереди, и запустите GazeFace.</li>
+      <li>При первом запуске начнётся калибровка взгляда. Смотрите на каждую появляющуюся зелёную точку.</li>
+      <li>Включите <strong>Управление</strong>. Теперь голова перемещает указатель, а мимика выполняет щелчки.</li>
+      <li>На страницах «Мышь» и «Клавиатура» назначьте выражения лица действиям и настройте силу отклика.</li>
+    </ol>
+  </section>
+
+  <section id="editions">
+    <h2>Полная и стандартная версии (обе бесплатны)</h2>
+    <div class="two">
+      <div class="card">
+        <h3>Полная версия (рекомендуется)</h3>
+        <ul>
+          <li>Работает на экране входа, экране блокировки и в запросах контроля учётных записей</li>
+          <li>Управляет окнами, запущенными от имени администратора, например диспетчером задач</li>
+          <li>Небольшой драйвер возвращает указатель, который Windows иногда скрывает после входа</li>
+          <li>Почти всё можно делать без посторонней помощи</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Стандартная версия</h3>
+        <ul>
+          <li>Работает с обычными правами; сертификат и драйвер не устанавливаются</li>
+          <li>Не управляет окнами администратора и экраном входа, поэтому иногда может понадобиться помощь</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="requirements">
+    <h2>Системные требования</h2>
+    <div class="two">
+      <div class="card">
+        <h3>Минимальные</h3>
+        <ul>
+          <li>Windows 10 / 11 (64-разрядная)</li>
+          <li>4-ядерный процессор (Core i5 8-го поколения / Ryzen 5 3000 или лучше)</li>
+          <li>8 ГБ ОЗУ, 1 ГБ свободного места на диске</li>
+          <li>Веб-камера 720p, 30 кадров/с</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Рекомендуемые</h3>
+        <ul>
+          <li>Процессор с 6 или более ядрами</li>
+          <li>16 ГБ ОЗУ</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="privacy">
+    <h2>Конфиденциальность</h2>
+    <ul class="plain">
+      <li>Изображение с камеры обрабатывается только на вашем компьютере. Оно никогда не сохраняется и никуда не отправляется.</li>
+      <li>GazeFace определяет положение глаз, носа и рта. Он не распознаёт лица и не устанавливает личность.</li>
+      <li>Сеть используется только для проверки и загрузки обновлений (GitHub).</li>
+    </ul>
+  </section>
+
+  <section id="faq">
+    <h2>Вопросы и ответы</h2>
+    <dl class="faq">
+      <dt>Это платно?</dt>
+      <dd>Нет. Программа бесплатна, её исходный код открыт по лицензии Apache 2.0.</dd>
+      <dt>Нужна ли особая камера или айтрекер?</dt>
+      <dd>Нет. Достаточно обычной веб-камеры (720p, 30 кадров/с или лучше).</dd>
+      <dt>Можно ли управлять только глазами?</dt>
+      <dd>Взгляд переносит указатель примерно в нужное место. Точное наведение выполняется головой, а щелчки — мимикой.</dd>
+      <dt>Можно ли использовать его вместе с мышью или устройством управления взглядом?</dt>
+      <dd>Да. GazeFace не захватывает указатель мыши, поэтому работает вместе с обычной мышью или устройством управления взглядом. Включайте только нужные функции.</dd>
+      <dt>Моё лицо не распознаётся.</dt>
+      <dd>Поставьте камеру так, чтобы она видела лицо спереди, избегайте тёмной комнаты и сильного света сзади. Программа не работает и тогда, когда камеру использует другое приложение.</dd>
+      <dt>Это медицинское изделие?</dt>
+      <dd>Нет. Программа не предназначена для медицинского применения.</dd>
+    </dl>
+  </section>
+
+  <footer>
+    <p>GazeFace — <a href="https://github.com/dNv72DgH/GazeFace">GitHub</a> · <a href="https://github.com/dNv72DgH/GazeFace/releases">Releases</a> · <a href="https://github.com/dNv72DgH/GazeFace/blob/main/LICENSE">Apache License 2.0</a></p>
+  </footer>
+</div>
+</body>
+</html>

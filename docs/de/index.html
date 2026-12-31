@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GazeFace — Den PC mit dem Gesicht steuern</title>
+<meta name="description" content="GazeFace ist eine kostenlose Open-Source-App, mit der Sie einen Windows-PC allein mit einer Webcam steuern. Bewegen Sie den Kopf, um den Zeiger zu bewegen, und klicken und tippen Sie mit Gesichtsgesten.">
+<meta property="og:title" content="GazeFace — Den PC mit dem Gesicht steuern">
+<meta property="og:description" content="Eine kostenlose Open-Source-App, um Windows allein mit einer Webcam zu steuern.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://dnv72dgh.github.io/GazeFace/wordmark.png">
+<link rel="canonical" href="https://dnv72dgh.github.io/GazeFace/de/">
+<link rel="alternate" hreflang="en" href="https://dnv72dgh.github.io/GazeFace/">
+<link rel="alternate" hreflang="ja" href="https://dnv72dgh.github.io/GazeFace/ja/">
+<link rel="alternate" hreflang="zh-CN" href="https://dnv72dgh.github.io/GazeFace/zh-cn/">
+<link rel="alternate" hreflang="zh-TW" href="https://dnv72dgh.github.io/GazeFace/zh-tw/">
+<link rel="alternate" hreflang="ko" href="https://dnv72dgh.github.io/GazeFace/ko/">
+<link rel="alternate" hreflang="es" href="https://dnv72dgh.github.io/GazeFace/es/">
+<link rel="alternate" hreflang="pt-BR" href="https://dnv72dgh.github.io/GazeFace/pt-br/">
+<link rel="alternate" hreflang="fr" href="https://dnv72dgh.github.io/GazeFace/fr/">
+<link rel="alternate" hreflang="de" href="https://dnv72dgh.github.io/GazeFace/de/">
+<link rel="alternate" hreflang="ru" href="https://dnv72dgh.github.io/GazeFace/ru/">
+<link rel="alternate" hreflang="x-default" href="https://dnv72dgh.github.io/GazeFace/">
+<script>
+  // A choice in the language menu is remembered for the next visit.
+  try {
+    var l = new URLSearchParams(location.search).get("lang");
+    if (l) localStorage.setItem("gazeface-lang", l);
+  } catch (e) {}
+</script>
+<link rel="icon" href="../favicon.ico">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <nav>
+      <a href="#why">Warum GazeFace</a>
+      <a href="#features">Funktionen</a>
+      <a href="#start">Erste Schritte</a>
+      <a href="#faq">FAQ</a>
+      <details class="langs">
+        <summary>Deutsch</summary>
+        <div>
+          <a href="../?lang=en" hreflang="en" lang="en">English</a>
+          <a href="../ja/?lang=ja" hreflang="ja" lang="ja">日本語</a>
+          <a href="../zh-cn/?lang=zh-cn" hreflang="zh-CN" lang="zh-CN">简体中文</a>
+          <a href="../zh-tw/?lang=zh-tw" hreflang="zh-TW" lang="zh-TW">繁體中文</a>
+          <a href="../ko/?lang=ko" hreflang="ko" lang="ko">한국어</a>
+          <a href="../es/?lang=es" hreflang="es" lang="es">Español</a>
+          <a href="../pt-br/?lang=pt-br" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a>
+          <a href="../fr/?lang=fr" hreflang="fr" lang="fr">Français</a>
+          <a href="../de/?lang=de" hreflang="de" lang="de" aria-current="true">Deutsch</a>
+          <a href="../ru/?lang=ru" hreflang="ru" lang="ru">Русский</a>
+        </div>
+      </details>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div class="hero-text">
+      <img class="wordmark" src="../wordmark.png" alt="" width="1504" height="244">
+      <h1>Den PC mit dem Gesicht steuern, <br>nur mit einer Webcam</h1>
+      <p class="lead">Bewegen Sie den Kopf, um den Zeiger zu bewegen. Öffnen Sie den Mund, heben Sie eine Augenbraue oder schließen Sie ein Auge, um zu klicken oder Tasten zu drücken. Blick, Kopf und Gesicht arbeiten zusammen, damit Menschen, die ihre Hände nicht benutzen können, einen Computer ohne Hilfe bedienen – gut genug für den Beruf.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/dNv72DgH/GazeFace/releases/latest/download/GazeFace-Setup.exe">Kostenlos herunterladen</a>
+        <a class="btn secondary" href="https://github.com/dNv72DgH/GazeFace#readme">Anleitung lesen (Englisch)</a>
+      </div>
+      <p class="note">Windows 10 / 11 (64 Bit) · jede gewöhnliche Webcam</p>
+    </div>
+    <figure class="demo short">
+      <iframe src="https://www.youtube-nocookie.com/embed/cd99eCeQO6M?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=cd99eCeQO6M&amp;playsinline=1&amp;rel=0" title="GazeFace-Kurzvideo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </figure>
+    <script>
+      // YouTube embeds need a page URL (Referer). Opened as a local file
+      // they show a player configuration error, so link out instead.
+      if (location.protocol === "file:") {
+        var f = document.querySelector(".demo.short iframe");
+        var a = document.createElement("a");
+        a.className = "yt-fallback"; a.href = "https://youtube.com/shorts/cd99eCeQO6M";
+        a.textContent = "Kurzvideo auf YouTube ansehen (es läuft hier, sobald die Website online ist)";
+        f.replaceWith(a);
+      }
+    </script>
+  </div>
+
+  <section id="why">
+    <h2>Für alle, die ihre Arbeit nicht aufgeben</h2>
+    <p class="pitch">Bisher war die meiste Hilfssoftware für Kommunikation oder zum Lernen gedacht. Nur wenig davon hat die <strong>Funktionen, die echte Arbeit verlangt</strong>, für Berufstätige, die ihre Stelle behalten wollen. GazeFace hilft beim Einstieg und unterstützt <strong>alle, die ihre Arbeit nicht aufgeben</strong>, mit voller Kraft.</p>
+    <div class="grid">
+      <div class="card"><h3>Gemacht für echte Arbeit</h3><p>Ein Blick-Launcher, der Makros aus Tasten und Klicks ausführt, dazu Ziehen, Tastenkürzel, Zwischenablageverlauf und Fensterwechsel. Damit ist fast alles in Windows möglich.</p></div>
+      <div class="card"><h3>Beansprucht den Zeiger nicht für sich</h3><p>Anders als spezielle Augensteuerungen nimmt GazeFace Ihnen die Kontrolle über den Mauszeiger nicht weg. Nutzen Sie es zusammen mit einer normalen Maus oder Ihren vorhandenen Eingabegeräten.</p></div>
+      <div class="card"><h3>Passt zu vielen Situationen und Geräten</h3><p>Wenn Sie Kopf oder Gesicht auch nur ein wenig bewegen können, sind alle Funktionen nutzbar. Wenn nicht, werden auch externe Taster unterstützt, sodass die meisten Funktionen verfügbar bleiben.</p><p>Nutzen Sie je nach Situation mehr oder weniger Funktionen. Andere Hilfsmittel werden nicht gestört.</p></div>
+      <div class="card"><h3>Einfach zu bedienen, vielfältig einstellbar</h3><p>Für Einsteiger und Erfahrene.<br>Einfach Gesten den Funktionen zuweisen.<br>Empfindlichkeit und Makros lassen sich fein einstellen.</p></div>
+      <div class="card"><h3>Weniger ermüdend</h3><p>Kopf, Gesicht und Blick teilen sich die Arbeit, sodass sich die Belastung nicht in Nacken oder Augen sammelt. Für lange Arbeitszeiten gemacht.</p></div>
+      <div class="card"><h3>Eine Webcam, kostenlos</h3><p>Keine teure Ausrüstung. Herunterladen und gleich ausprobieren.</p></div>
+    </div>
+    <figure class="demo full">
+      <iframe src="https://www.youtube-nocookie.com/embed/bE2uw_YMzvo?playsinline=1&amp;rel=0" title="GazeFace-Video in voller Länge" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </figure>
+    <script>
+      if (location.protocol === "file:") {
+        var f = document.querySelector(".demo.full iframe");
+        var a = document.createElement("a");
+        a.className = "yt-fallback"; a.href = "https://youtu.be/bE2uw_YMzvo";
+        a.textContent = "Das ganze Video auf YouTube ansehen (es läuft hier, sobald die Website online ist)";
+        f.replaceWith(a);
+      }
+    </script>
+  </section>
+
+  <section id="compare">
+    <h2>Der Unterschied zu speziellen Augensteuerungen</h2>
+    <div class="table-scroll">
+      <table class="compare">
+        <thead><tr><th scope="col"></th><th scope="col">Übliche Augensteuerung</th><th scope="col">GazeFace</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Hardware</th><td>Ein spezieller Eyetracker</td><td class="gf">Eine gewöhnliche Webcam</td></tr>
+          <tr><th scope="row">Zeiger bewegen</th><td>Nur mit dem Blick</td><td class="gf">Mit Blick und Kopfbewegung</td></tr>
+          <tr><th scope="row">Klicken</th><td>Verweilen (eine Weile hinsehen) oder externer Taster</td><td class="gf">Gesichtsgesten oder Druck auf einen externen Taster</td></tr>
+          <tr><th scope="row">Zeigerkontrolle</th><td>Meist nur mit dem Blick</td><td class="gf">Bleibt frei; funktioniert neben Maus und anderen Geräten</td></tr>
+          <tr><th scope="row">Belastung</th><td>Liegt auf den Augen</td><td class="gf">Verteilt auf Kopf, Gesicht und Augen</td></tr>
+          <tr><th scope="row">Blickgenauigkeit</th><td>Hoch</td><td class="gf">Niedrig. Das Einrasten auf Links und Schaltflächen, die Blickbewegung und die Feinsteuerung mit dem Kopf erreichen eine mausähnliche Genauigkeit</td></tr>
+          <tr><th scope="row">Einrichtung</th><td>Schwieriger, mit vielen Einschränkungen wie Position und Monitorgröße</td><td class="gf">Sehr einfach. Solange Ihr Gesicht im Bild ist, funktioniert es bis zu einem gewissen Grad auch bei schief stehender Kamera</td></tr>
+          <tr><th scope="row">Einstiegskosten</th><td>Hunderte bis Tausende US-Dollar</td><td class="gf">Kostenlos bis einige Dutzend US-Dollar</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="compare-note">Augensteuerungen unterscheiden sich je nach Produkt. Die Tabelle zeigt das allgemeine Bild.</p>
+  </section>
+
+  <section id="features">
+    <h2>Funktionen</h2>
+    <div class="grid">
+      <div class="card"><h3>Kopfverfolgung</h3><p>Der Zeiger folgt Ihrem Kopf, mit eigener Geschwindigkeit für jede Richtung.</p></div>
+      <div class="card"><h3>Gesichtsgesten</h3><p>Weisen Sie über 20 Gesichtsausdrücke Klicks, Doppelklicks, Ziehen, Tasten oder Tastenkürzeln zu.</p></div>
+      <div class="card"><h3>Blicksprung</h3><p>Der Zeiger springt dorthin, wo Sie hinsehen. Er rastet auf dem nächsten Link oder der nächsten Schaltfläche ein.</p></div>
+      <div class="card"><h3>Mausrad per Kopfdrehung</h3><p>Drehen Sie den Kopf, um das Mausrad zu drehen und Seiten zu scrollen.</p></div>
+      <div class="card"><h3>Blick-Launcher</h3><p>Sehen Sie auf bildschirmfüllende Kacheln, um Tasten, Makros oder Apps auszuführen. Sie können auch Kacheln für einzelne Apps anlegen, die automatisch mit der benutzten App wechseln. Die Anzahl der Kacheln ist wählbar.</p></div>
+      <div class="card"><h3>Blickbewegung</h3><p>Nach einem Blicksprung erscheinen ringsum Pfeile; sehen Sie auf einen, um den Zeiger in diese Richtung zu bewegen.</p></div>
+      <div class="card"><h3>Zwischenablageverlauf</h3><p>Sehen Sie auf kopierten Text, um ihn einzufügen. Häufig benutzten Text können Sie anheften.</p></div>
+      <div class="card"><h3>Fensterwechsler</h3><p>Sehen Sie auf ein offenes Fenster, um dorthin zu wechseln.</p></div>
+      <div class="card"><h3>Externe Taster</h3><p>Weisen Sie Klicks und andere Funktionen einem externen Hilfstaster zu.</p></div>
+      <div class="card"><h3>Modus „Langes Drücken“</h3><p>Geben Sie einer Aktion mehrere Funktionen, ähnlich wie beim langen Drücken auf dem Smartphone.</p></div>
+      <div class="card"><h3>Funktioniert bei der Anmeldung</h3><p>Die Vollversion funktioniert auch auf dem Anmeldebildschirm, dem Sperrbildschirm und bei Abfragen der Benutzerkontensteuerung.</p></div>
+      <div class="card"><h3>Lesezeichen</h3><p>Sammeln Sie Funktionen, die Sie oft anpassen, in den Lesezeichen.</p></div>
+      <div class="card"><h3>Submonitor</h3><p>Eine kleine runde Anzeige, immer im Vordergrund, zeigt, wie stark Ihre Geste reagiert. So können Sie Ihren Gesichtsausdruck bei der Arbeit prüfen.</p></div>
+      <div class="card"><h3>Profile</h3><p>Wechseln Sie alle Einstellungen auf einmal für verschiedene Personen oder Situationen.</p></div>
+      <div class="card"><h3>Selbstwiederherstellung und Updates</h3><p>Stellt sich bei Störungen selbst wieder her und lässt sich allein mit dem Gesicht aktualisieren.</p></div>
+    </div>
+  </section>
+
+  <section id="screens">
+    <h2>Screenshots</h2>
+    <div class="shots">
+      <figure class="wide">
+        <img src="../media/bookmarks-de.webp" alt="Die Seite „Lesezeichen“: sechs Funktionen wie Linksklick und Blicksprung, jeweils mit Geste, Anzeige und Schwellenregler" width="1536" height="1032" loading="lazy">
+        <figcaption>Der Hauptbildschirm. Ändern Sie Ihren Gesichtsausdruck und passen Sie die Eingabeschwellen nach Bedarf an.</figcaption>
+      </figure>
+      <figure class="wide">
+        <img src="../media/main-arrows-de.webp" alt="Das Einstellungsfenster von GazeFace, nach einem Blicksprung mit acht Richtungspfeilen rund um den Bildschirm" width="1280" height="695" loading="lazy">
+        <figcaption>Blickbewegung. Nach einem Blicksprung erscheinen ringsum Pfeile; sehen Sie auf einen, um den Zeiger in diese Richtung zu bewegen.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/launcher-de.webp" alt="Blick-Launcher: Kacheln für Rechtsklick, Doppelklick, Kopieren, Einfügen, Enter und mehr" width="1280" height="720" loading="lazy">
+        <figcaption>Blick-Launcher. Wählen Sie eine Kachel, indem Sie sie ansehen.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/clipboard-en.webp" alt="Zwischenablageverlauf: kopierte Texte als Kacheln" width="1280" height="720" loading="lazy">
+        <figcaption>Zwischenablageverlauf. Sehen Sie auf gespeicherten Text, um ihn einzufügen.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/task-switcher-de.webp" alt="Fensterwechsler: offene Fenster als Kacheln mit Symbol und Titel" width="1280" height="720" loading="lazy">
+        <figcaption>Fensterwechsler. Sehen Sie auf ein offenes Fenster, um dorthin zu wechseln.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/sign-in-panel-de.webp" alt="Das Feld für den Anmeldebildschirm: eine Anzeige für jede Funktion und Schaltflächen zum Ändern der Schwelle" width="900" height="436" loading="lazy">
+        <figcaption>Das Feld für den Anmeldebildschirm. Stellen Sie direkt dort ein, wie leicht jede Geste reagiert.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/launcher-items-de.webp" alt="Einstellungen des Blick-Launchers: Einträge wie Kopieren, Einfügen und Speichern in einem Raster" width="1280" height="860" loading="lazy">
+        <figcaption>Launcher-Einträge. Ordnen Sie sie frei an und legen Sie sie auch für einzelne Apps an.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/macro-de.webp" alt="Der Editor für Tastenmakros: ein Beispiel, das kopiert, eine Datei öffnet, einfügt und speichert" width="1280" height="860" loading="lazy">
+        <figcaption>Tastenmakro. Führt Tastendrücke, Klicks, das Öffnen von Dateien und mehr der Reihe nach aus.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/gestures-de.webp" alt="Auswahl einer Geste: eine Liste von Mund-, Augenbrauen- und Augenbewegungen" width="1280" height="860" loading="lazy">
+        <figcaption>Auswahl einer Geste. Wählen Sie aus über 20 und sehen Sie, wie stark jede reagiert.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/long-press-de.webp" alt="Einstellungen für langes Drücken beim Linksklick: die Liste der durchlaufenen Funktionen" width="1280" height="860" loading="lazy">
+        <figcaption>Modus „Langes Drücken“. Legen Sie mehrere Funktionen auf eine Geste.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/keyboard-de.webp" alt="Tastatureinstellungen: Gesten für Enter, Strg+C und Strg+V" width="1280" height="860" loading="lazy">
+        <figcaption>Tastatur. Weisen Sie Gesten Tasten und Tastenkürzeln zu.</figcaption>
+      </figure>
+      <figure>
+        <img src="../media/gesture-options-de.webp" alt="Gestenoptionen: Empfindlichkeit, Haltezeit und Einstellungen gegen versehentliche Eingaben" width="1280" height="860" loading="lazy">
+        <figcaption>Gestenoptionen. Stellen Sie Empfindlichkeit und Schutz vor versehentlichen Eingaben für jede Geste ein.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="start">
+    <h2>Erste Schritte</h2>
+    <ol class="steps">
+      <li>Starten Sie das Installationsprogramm und wählen Sie die <strong>Vollversion</strong> (empfohlen) oder die <strong>Standardversion</strong>.</li>
+      <li>Stellen Sie die Webcam so auf, dass sie Ihr Gesicht von vorn sieht, und starten Sie GazeFace.</li>
+      <li>Beim ersten Mal beginnt die Blickkalibrierung. Sehen Sie jeden grünen Punkt an, sobald er erscheint.</li>
+      <li>Schalten Sie <strong>Steuerung</strong> ein. Nun bewegt Ihr Kopf den Zeiger, und Ihre Gesichtsausdrücke klicken.</li>
+      <li>Weisen Sie auf den Seiten „Maus“ und „Tastatur“ Gesichtsausdrücke Aktionen zu und stellen Sie ein, wie stark sie reagieren.</li>
+    </ol>
+  </section>
+
+  <section id="editions">
+    <h2>Vollversion und Standardversion (beide kostenlos)</h2>
+    <div class="two">
+      <div class="card">
+        <h3>Vollversion (empfohlen)</h3>
+        <ul>
+          <li>Funktioniert auf dem Anmeldebildschirm, dem Sperrbildschirm und bei Abfragen der Benutzerkontensteuerung</li>
+          <li>Steuert als Administrator ausgeführte Fenster, etwa den Task-Manager</li>
+          <li>Ein kleiner Treiber behebt, dass Windows den Zeiger nach der Anmeldung manchmal ausblendet</li>
+          <li>Fast alles ist ohne Hilfe möglich</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Standardversion</h3>
+        <ul>
+          <li>Läuft mit normalen Rechten; weder Zertifikat noch Treiber werden installiert</li>
+          <li>Kann Administratorfenster und den Anmeldebildschirm nicht steuern, sodass manchmal Hilfe nötig sein kann</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="requirements">
+    <h2>Systemanforderungen</h2>
+    <div class="two">
+      <div class="card">
+        <h3>Minimum</h3>
+        <ul>
+          <li>Windows 10 / 11 (64 Bit)</li>
+          <li>CPU mit 4 Kernen (Core i5 der 8. Generation / Ryzen 5 3000 oder besser)</li>
+          <li>8 GB RAM, 1 GB freier Speicherplatz</li>
+          <li>Webcam mit 720p und 30 fps</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Empfohlen</h3>
+        <ul>
+          <li>CPU mit 6 oder mehr Kernen</li>
+          <li>16 GB RAM</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="privacy">
+    <h2>Datenschutz</h2>
+    <ul class="plain">
+      <li>Kamerabilder werden nur auf Ihrem PC verarbeitet. Sie werden nie gespeichert oder irgendwohin gesendet.</li>
+      <li>GazeFace ermittelt die Position von Augen, Nase und Mund. Es erkennt oder identifiziert keine Personen.</li>
+      <li>Netzwerkverkehr entsteht nur beim Suchen und Herunterladen von Updates (GitHub).</li>
+    </ul>
+  </section>
+
+  <section id="faq">
+    <h2>FAQ</h2>
+    <dl class="faq">
+      <dt>Kostet es etwas?</dt>
+      <dd>Nein. Es ist kostenlos und Open Source unter der Apache-Lizenz 2.0.</dd>
+      <dt>Brauche ich eine besondere Kamera oder einen Eyetracker?</dt>
+      <dd>Nein. Eine gewöhnliche Webcam (720p, 30 fps oder besser) genügt.</dd>
+      <dt>Kann ich es allein mit den Augen benutzen?</dt>
+      <dd>Der Blick bringt den Zeiger ungefähr an die richtige Stelle. Die Feinpositionierung erfolgt mit dem Kopf, das Klicken mit dem Gesichtsausdruck.</dd>
+      <dt>Kann ich es mit einer Maus oder einer Augensteuerung benutzen?</dt>
+      <dd>Ja. GazeFace beansprucht den Mauszeiger nicht für sich und funktioniert daher neben einer normalen Maus oder einer Augensteuerung. Schalten Sie nur die Funktionen ein, die Sie brauchen.</dd>
+      <dt>Mein Gesicht wird nicht erkannt.</dt>
+      <dd>Stellen Sie die Kamera so auf, dass sie Ihr Gesicht von vorn sieht, und vermeiden Sie dunkle Räume und starkes Gegenlicht. Auch wenn eine andere App die Kamera benutzt, funktioniert es nicht.</dd>
+      <dt>Ist es ein Medizinprodukt?</dt>
+      <dd>Nein. Es ist nicht für medizinische Zwecke bestimmt.</dd>
+    </dl>
+  </section>
+
+  <footer>
+    <p>GazeFace — <a href="https://github.com/dNv72DgH/GazeFace">GitHub</a> · <a href="https://github.com/dNv72DgH/GazeFace/releases">Releases</a> · <a href="https://github.com/dNv72DgH/GazeFace/blob/main/LICENSE">Apache License 2.0</a></p>
+  </footer>
+</div>
+</body>
+</html>

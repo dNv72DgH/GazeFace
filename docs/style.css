@@ -43,7 +43,7 @@ header.top {
   padding: 16px 0;
 }
 header.top .brand img { height: 32px; width: auto; display: block; }
-header.top nav { display: flex; gap: 18px; font-size: 15px; }
+header.top nav { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 4px 18px; font-size: 15px; }
 header.top nav a { color: var(--muted); text-decoration: none; }
 header.top nav a:hover { color: var(--text); }
 
@@ -149,7 +149,7 @@ footer a { color: var(--muted); }
   .hero h1 br { display: none; }
   section { padding: 36px 0; }
   ol.steps li { padding-left: 58px; }
-  table.compare { min-width: 0; font-size: 14px; }
+  table.compare { min-width: 0; font-size: 14px; hyphens: auto; overflow-wrap: anywhere; }
   table.compare th, table.compare td { padding: 9px 8px; }
   table.compare thead th { font-size: 13px; }
   table.compare tbody th { white-space: normal; width: 24%; }
@@ -169,3 +169,21 @@ footer a { color: var(--muted); }
   .hero .cta { justify-content: flex-start; }
   .hero .demo.short { width: 100%; margin: 0; }
 }
+
+/* Language menu */
+.langs { position: relative; }
+.langs summary { cursor: pointer; color: var(--text); white-space: nowrap; }
+.langs div {
+  position: absolute; right: 0; top: 100%; z-index: 5; margin-top: 6px; padding: 6px 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(60, 35, 10, 0.12);
+}
+header.top nav .langs a { display: block; padding: 7px 20px; white-space: nowrap; }
+header.top nav .langs a:hover { background: var(--accent-soft); }
+.langs a[aria-current] { font-weight: 700; }
+
+/* Letters in the form each language uses */
+:lang(zh-CN) body { font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", "Segoe UI", system-ui, sans-serif; }
+:lang(zh-TW) body { font-family: "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", "Segoe UI", system-ui, sans-serif; }
+:lang(ko) body { font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", system-ui, sans-serif; }
+:lang(es) body, :lang(pt) body, :lang(fr) body, :lang(de) body, :lang(ru) body { font-family: "Segoe UI", system-ui, -apple-system, "Noto Sans", sans-serif; }
