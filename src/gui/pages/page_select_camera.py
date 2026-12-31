@@ -25,7 +25,7 @@ from src.camera_manager import CameraManager
 from src.config_manager import ConfigManager
 from src.gui.frames.safe_disposable_frame import SafeDisposableScrollableFrame
 from src.gui.help_icon import HelpIcon
-from src.i18n import t
+from src.i18n import t, ui_font
 
 logger = logging.getLogger("PageSelectCamera")
 
@@ -104,7 +104,7 @@ class PageSelectCamera(SafeDisposableScrollableFrame):
             text=t("Camera not found.\nIt is not connected, or another "
                    "app is using it."),
             fill="#FFFFFF", width=CANVAS_WIDTH - 20, justify="center",
-            font=("IBM Plex Sans JP", 10, "bold"), state="hidden")
+            font=(ui_font("IBM Plex Sans JP"), 10, "bold"), state="hidden")
         # The enlarged part: a white line on a black one, to be seen on
         # any picture.
         self.zoom_box = [

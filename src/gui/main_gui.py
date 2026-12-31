@@ -27,7 +27,7 @@ import src.ui_heartbeat as ui_heartbeat
 from src.gui.panel_host import PanelHost, set_panel_host
 from src.config_manager import ConfigManager
 from src.controllers import MouseController
-from src.i18n import t
+from src.i18n import t, ui_font
 
 customtkinter.set_appearance_mode("light")
 customtkinter.set_default_color_theme("assets/themes/google_theme.json")
@@ -48,6 +48,9 @@ class MainGui():
         logger.info("Init MainGui")
         super().__init__()
         self.tk_root = tk_root
+        # Every widget below takes its font from the theme.
+        theme_font = customtkinter.ThemeManager.theme["CTkFont"]
+        theme_font["family"] = ui_font(theme_font["family"])
 
         self.tk_root.geometry("1024x658")
         # Name only. The version used to be part of the title, which put

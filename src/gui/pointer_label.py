@@ -55,9 +55,11 @@ def _get_font(px):
     f = _fonts.get(px)
     if f is None:
         from PIL import ImageFont
-        from src import paths
+        from src import i18n, paths
         cands = [str(paths.install_dir() / "assets" / "fonts" / APP_FONT)]
         d = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+        if i18n.font_file():
+            cands.insert(0, os.path.join(d, i18n.font_file()))
         cands += [os.path.join(d, n) for n in FALLBACK_FONTS]
         for c in cands:
             try:

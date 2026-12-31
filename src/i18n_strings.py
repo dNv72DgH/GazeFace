@@ -111,8 +111,8 @@ JA = {
     "First click": "最初のクリックのタイミング",
     "When turned on": "オン時",
     "When turned off": "オフ時",
-    "While the gesture is kept on, the function to run changes at a set interval. Much like a long press on a smartphone, this lets you give one gesture several functions and choose between them.":
-        "ジェスチャーオンのままにすると、実行する機能が一定時間ごとに切り替わります。スマホの長押しのような操作で、1つのジェスチャーに複数の機能を割り当てて使い分けられます。",
+    "You can give several functions to one action, much like a long press on a smartphone. While the facial gesture is kept on, the function to run changes at a set interval.":
+        "スマホの長押しのような操作に複数の機能を割り当てられます。表情ジェスチャーオンのままにすると、実行する機能が一定時間ごとに切り替わります。",
     "When turned on: one click is sent the moment the gesture turns on, then the functions start changing. You can use long-press mode with clicks that feel the same as usual.\nWhen turned off: the click is sent when the gesture turns off. You can use long-press mode without extra clicks.":
         "オン時: ジェスチャーオンの瞬間に一度クリックが入り、その後機能の切り替えが始まります。普段のクリック感のまま長押しモードを使用できます。\nオフ時: ジェスチャーオフ時にクリックします。余計なクリック無しで長押しモードを使用できます。",
     "Functions to run": "起動する機能",
@@ -570,6 +570,7 @@ JA = {
     "Unpin": "ピン解除",
     "Clear selection": "選択解除",
     "Clipboard": "クリップボード",
+    "(select)": "(選択)",
     "(empty)": "(空)",
     "Manage / reorder": "管理・並び替え",
     "Select items and an operation": "アイテムと並び替え方法を選択",

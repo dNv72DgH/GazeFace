@@ -177,7 +177,7 @@ class Dropdown:
         hint = customtkinter.CTkLabel(
             master=self.popup,
             text=t("Click a gesture to bind it to this action. The bar shows the gained blendshape value (= what's compared against the threshold). Greyed-out items are already bound to another action."),
-            wraplength=1000,
+            wraplength=960,
             justify=tk.LEFT,
             text_color="black", fg_color=POPUP_BG)
         hint.cget("font").configure(size=12)

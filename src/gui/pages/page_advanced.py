@@ -306,11 +306,11 @@ class PageAdvanced(SafeDisposableScrollableFrame):
         self.language_var = tkinter.StringVar(value=i18n.get_language())
         lang_dropdown = customtkinter.CTkOptionMenu(
             master=self,
-            values=["English", "日本語"],
+            values=list(i18n.LANGUAGE_NAMES.values()),
             command=self.on_language_change,
             width=200)
         # Initial display from current language code.
-        lang_dropdown.set("日本語" if i18n.get_language() == "ja" else "English")
+        lang_dropdown.set(i18n.LANGUAGE_NAMES[i18n.get_language()])
         self._grid(lang_dropdown)
         self.lang_dropdown = lang_dropdown
 
@@ -1000,7 +1000,8 @@ class PageAdvanced(SafeDisposableScrollableFrame):
             ConfigManager().apply_config()
 
     def on_language_change(self, choice: str):
-        code = "ja" if choice == "日本語" else "en"
+        code = next((c for c, name in i18n.LANGUAGE_NAMES.items()
+                     if name == choice), i18n.DEFAULT_LANGUAGE)
         try:
             ConfigManager().write_app_setting("language", code)
         except Exception as e:

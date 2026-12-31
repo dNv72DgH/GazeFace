@@ -31,6 +31,15 @@ _ACCENT = "#4CC2FF"
 # (shared with the tk grid).
 
 
+def _font_arg():
+    """For Chinese and Korean: which font the overlay is to take the
+    characters from (light_draw.CJK_FONT). Qt's own choice follows the
+    Windows language, not the app's."""
+    from src import i18n
+    family = i18n.ui_font("") if i18n.font_file() else ""
+    return ["--ui-font=" + family] if family else []
+
+
 def _overlay_command():
     """How to launch the overlay with subprocess.Popen.
 
@@ -49,11 +58,11 @@ def _overlay_command():
                            "GazeFace.exe")
         if not os.path.isfile(exe):
             exe = sys.executable        # unpackaged layout — best effort
-        return [exe, "--qt-overlay"], None
+        return [exe, "--qt-overlay"] + _font_arg(), None
     # Dev: run the module from the project root.
     root = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.dirname(os.path.abspath(__file__)))))
-    return [sys.executable, "-m", "src.gui.qt_overlay.overlay_entry"], root
+    return [sys.executable, "-m", "src.gui.qt_overlay.overlay_entry"] + _font_arg(), root
 
 
 def _front_exe():
@@ -421,7 +430,7 @@ class OverlayClient:
         if not exe:
             return None
         from src.gui.qt_overlay import overlay_process
-        p = overlay_process.start(exe, ["--qt-overlay"],
+        p = overlay_process.start(exe, ["--qt-overlay"] + _font_arg(),
                                   os.path.dirname(exe))
         if p is None:
             self._shell_fails += 1

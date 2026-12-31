@@ -8,6 +8,7 @@
 import itertools
 import math
 import os
+import sys
 from collections import OrderedDict
 
 from PySide6.QtCore import QPointF, QRect, QRectF, Qt
@@ -23,6 +24,10 @@ BACKDROP_SIGMA = 7.0            # px of the small snapshot of the screen
 
 TEXT = "#F3F3F3"
 FONT = "Segoe UI Variable Display"
+# Where the characters come from that FONT does not have, for a language
+# that needs one in particular (see qt_gaze_grid._font_arg).
+CJK_FONT = next((a.split("=", 1)[1] for a in sys.argv
+                 if a.startswith("--ui-font=")), "")
 SEL_SCALE = 1.085               # selected grid tile
 BODY, SEL_BODY = 0.72, 0.95     # opacity of a tile: at rest, selected
 SEL_ARROW = 2.1                 # focused gaze-move arrow
@@ -250,6 +255,8 @@ def jump_side(R, unit, k=1.0):
 
 def _font(px, bold=True):
     f = QFont(FONT)
+    if CJK_FONT:
+        f.setFamilies([FONT, CJK_FONT])
     f.setPixelSize(max(1, int(px)))
     f.setBold(bold)
     f.setHintingPreference(QFont.PreferNoHinting)

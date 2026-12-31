@@ -487,7 +487,7 @@ class FrameProfile(SafeDisposableFrame):
 
         # Add  butotn
         add_button = customtkinter.CTkButton(master=self.float_window,
-                                             text="+ Add profile",
+                                             text="+ " + t("Add profile"),
                                              fg_color="white",
                                              width=100,
                                              text_color=DARK_BLUE,

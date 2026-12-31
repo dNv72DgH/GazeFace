@@ -484,7 +484,8 @@ class Panel:
         return int(round(n * self.scale))
 
     def font(self, size, bold=False):
-        return ("Yu Gothic UI", -max(8, self.px(size))) + (
+        from src.i18n import ui_font
+        return (ui_font("Yu Gothic UI"), -max(8, self.px(size))) + (
             ("bold",) if bold else ())
 
     def _button(self, *a, **k):

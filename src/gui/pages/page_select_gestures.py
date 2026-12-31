@@ -28,6 +28,9 @@ from src.gui.frames.safe_disposable_frame import SafeDisposableFrame, SafeDispos
 from src.gui.help_icon import HelpIcon
 from src.i18n import t
 
+# Left edge of the help marker and of the bookmark star in a row.
+HELP_X, STAR_X = 242, 276
+
 # Actions that carry a "?" help marker on the binding page.
 HELP_ACTIONS = ("Gaze Jump", "Gaze move")
 
@@ -339,7 +342,15 @@ class FrameSelectGesture(SafeDisposableFrame):
                                            width=300,
                                            anchor='nw',
                                            justify=tk.LEFT)
-            label.cget("font").configure(weight='bold')
+            font = label.cget("font")
+            font.configure(weight='bold')
+            # What stands beside the name (help marker, star) has a fixed
+            # place: a name too long for the room before it is set smaller.
+            room = (HELP_X if action_name in HELP_ACTIONS else STAR_X) - 24
+            size = font.cget("size")
+            while size > 9 and font.measure(t(action_name)) > room:
+                size -= 1
+                font.configure(size=size)
             label.grid(row=row,
                        column=column,
                        padx=(20, 20),
@@ -351,7 +362,7 @@ class FrameSelectGesture(SafeDisposableFrame):
             # it: the row is a fixed-width grid cell, not a packed row.
             if action_name in HELP_ACTIONS:
                 HelpIcon(self, action_name).grid(
-                    row=row, column=column, padx=(242, 0), pady=(2, 0),
+                    row=row, column=column, padx=(HELP_X, 0), pady=(2, 0),
                     sticky="nw")
 
             # Bookmark star — to the right of the action name. Toggles this
@@ -364,7 +375,7 @@ class FrameSelectGesture(SafeDisposableFrame):
                     text_color="#D9622B",
                     command=partial(self._toggle_bookmark, action_name))
                 bm_btn.cget("font").configure(size=18)
-                bm_btn.grid(row=row, column=column, padx=(276, 0),
+                bm_btn.grid(row=row, column=column, padx=(STAR_X, 0),
                             pady=(0, 0), sticky="nw")
                 self._paint_bookmark(bm_btn, action_name)
 

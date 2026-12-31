@@ -97,7 +97,7 @@ class GestureListPopup:
         desc = customtkinter.CTkLabel(
             master=self.top,
             text=t("Tick the gestures you want available in the bindings dropdown. The bar shows the gained blendshape value (= number compared against the threshold). The number on the right is the per-gesture sensitivity multiplier."),
-            wraplength=900,
+            wraplength=700,
             justify=tk.LEFT,
             text_color="black", fg_color=POPUP_BG)
         desc.cget("font").configure(size=12)

@@ -177,7 +177,11 @@ def _copy_configs(src: Path, dst: Path):
 # takes them over (an existing user's settings are never touched). Only
 # app-wide keys of default.json are accepted.
 INSTALL_DEFAULTS = "install_defaults.json"
-_INSTALL_DEFAULT_KEYS = {"language": ("en", "ja")}
+
+
+def _install_default_keys() -> dict:
+    from src.i18n import SUPPORTED_LANGUAGES
+    return {"language": SUPPORTED_LANGUAGES}
 
 
 def _apply_install_defaults(cfg: Path) -> None:
@@ -191,7 +195,7 @@ def _apply_install_defaults(cfg: Path) -> None:
         with open(target, encoding="utf-8") as f:
             data = json.load(f)
         changed = False
-        for key, allowed in _INSTALL_DEFAULT_KEYS.items():
+        for key, allowed in _install_default_keys().items():
             if key in given and given[key] in allowed:
                 data[key] = given[key]
                 changed = True

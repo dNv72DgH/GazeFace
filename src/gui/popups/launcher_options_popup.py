@@ -41,7 +41,7 @@ GRID_MIN, GRID_MAX = 3, 9
 # window is a fixed 1024 px, so the grid MUST NOT scale with the launcher's
 # column count — cells shrink to fit this width instead, leaving room for
 # the gesture map in column 2.
-ITEM_GRID_W = 466          # 480 less 3%
+ITEM_GRID_W = 446          # the gesture map beside it needs the rest
 ITEM_CELL_MAX = 78         # 80 less 3%
 ITEM_CELL_MIN = 41
 ITEM_CELL_PAD = 2          # must match the cells' grid(padx=...)
@@ -92,6 +92,27 @@ def _fit_button_text(button, text, max_w):
             button.update_idletasks()
     except Exception:
         button.configure(text=fit_label(text, max_w))
+
+
+CELL_FONT_MIN = 9
+
+
+def fit_cell_caption(font, text, room):
+    """(size, text) for a caption that has to fit into `room` logical px:
+    the font's own size if possible, else a smaller one, and only when
+    CELL_FONT_MIN is too wide as well the text is cut with "…"."""
+    import tkinter.font as tkfont
+    size = abs(int(font.cget("size")))
+    probe = tkfont.Font(family=font.cget("family"), size=-size,
+                        weight=font.cget("weight"))
+    while size > CELL_FONT_MIN and probe.measure(text) > room:
+        size -= 1
+        probe.configure(size=-size)
+    if probe.measure(text) > room:
+        while len(text) > 1 and probe.measure(text + "…") > room:
+            text = text[:-1]
+        text += "…"
+    return size, text
 
 
 def fit_label(text, cell_w):
@@ -677,6 +698,12 @@ class LauncherOptionsPopup:
         gf = customtkinter.CTkFrame(self._opt_left, fg_color="transparent")
         gf.pack(padx=20, anchor="w")
         cell_w = item_cell_width(cols)
+        # A caption may widen its cell up to an even share of the grid's
+        # width, never beyond: wider cells pushed the gesture map off the
+        # right edge (Japanese names, about twice as wide as Latin ones).
+        self._cell_room = (ITEM_GRID_W // max(1, cols) - ITEM_CELL_PAD * 2
+                           - 24)       # inner padding of the button
+        self._cell_fits = {}
         items = page.setdefault("items", {})
         self._cell_imgs = []
         # Build the cell buttons ONE ROW PER EVENT-LOOP TURN — a well-filled
@@ -698,8 +725,7 @@ class LauncherOptionsPopup:
                 lst = _norm(items.get(f"{r},{c}"))
                 disp = next((x for x in lst if not x.get("app")), None) \
                     or (lst[0] if lst else None)
-                lbl = fit_label((disp.get("title") if disp else "") or "+",
-                                cell_w)
+                lbl = (disp.get("title") if disp else "") or "+"
                 kw = {}
                 colored = any(x.get("app") for x in lst)
                 if colored:                          # app-specific cell
@@ -717,7 +743,7 @@ class LauncherOptionsPopup:
                 # a wide launcher can never push the gesture column off the
                 # edge of the panel ("2列目が見切れ").
                 btn = customtkinter.CTkButton(
-                    gf, text=lbl, width=cell_w, height=64,
+                    gf, text="", width=cell_w, height=64,
                     command=lambda r=r, c=c: self._edit(r, c), **kw)
                 if colored:
                     btn.cget("font").configure(weight="bold")  # white label
@@ -734,6 +760,7 @@ class LauncherOptionsPopup:
                     btn._wf_enter, btn._wf_leave = _enter, _leave
                     btn.bind("<Enter>", _enter)
                     btn.bind("<Leave>", _leave)
+                self._set_caption(btn, lbl)
                 btn.grid(row=r, column=c, padx=2, pady=3)
                 self._cells[(r, c)] = (btn, lst)
             if r + 1 < rows:
@@ -751,6 +778,27 @@ class LauncherOptionsPopup:
     # Sub-launcher page navigation
     # ---------------------------------------------------------------- #
 
+    def _set_caption(self, btn, text):
+        """Show `text` on a cell button, sized or cut to the cell."""
+        try:
+            font = btn.cget("font")
+            base = getattr(btn, "_wf_font_size", None)
+            if base is None:
+                base = btn._wf_font_size = abs(int(font.cget("size")))
+            key = (text, font.cget("weight"))
+            if key not in self._cell_fits:
+                if abs(int(font.cget("size"))) != base:
+                    font.configure(size=base)
+                self._cell_fits[key] = fit_cell_caption(
+                    font, text, self._cell_room)
+            size, text = self._cell_fits[key]
+            if abs(int(font.cget("size"))) != size:
+                font.configure(size=size)
+        except Exception as e:
+            logger.error("cell caption not fitted: %s", e)
+            text = fit_label(text, self._cell_room)
+        btn.configure(text=text)
+
     def _cell_image(self, item):
         """Thumbnail for one launcher cell. Takes the ITEM, not its stored
         icon name: an "Open file" item's icon comes from its target, which
@@ -764,8 +812,10 @@ class LauncherOptionsPopup:
             if not p or not os.path.exists(p):
                 return None
             # 30px (was 40) so the icon fits the 80%-height cell while the
-            # label font stays the same size.
-            img = cached_ctk_image(p, (30, 30))
+            # label font stays the same size; less where many columns make
+            # the cells narrower than that.
+            n = max(16, min(30, self._cell_room))
+            img = cached_ctk_image(p, (n, n))
             if img is not None:
                 self._cell_imgs.append(img)
             return img
@@ -890,8 +940,8 @@ class LauncherOptionsPopup:
                     # cycling read as "the icon never switches".
                     img = self._cell_image(it)
                     if img is not None:
-                        btn.configure(text=(it.get("title") or "+"),
-                                      image=img, compound="top")
+                        self._set_caption(btn, it.get("title") or "+")
+                        btn.configure(image=img, compound="top")
                         # configure(image=...) can create a NEW internal
                         # image label that lacks our hover handlers —
                         # attach them once (flagged so repeats don't stack
@@ -904,7 +954,7 @@ class LauncherOptionsPopup:
                             il.bind("<Enter>", en, add="+")
                             il.bind("<Leave>", btn._wf_leave, add="+")
                     else:
-                        btn.configure(text=(it.get("title") or "+"))
+                        self._set_caption(btn, it.get("title") or "+")
                 except Exception:
                     pass
         self._schedule_anim()
@@ -964,9 +1014,9 @@ class ItemRegisterPopup:
         arow.pack(padx=20, anchor="w", fill="x")
         customtkinter.CTkLabel(arow, text=t("App")).pack(
             side="left", padx=(0, 4))
-        self.app_name_var = tk.StringVar(value="(select)")
+        self.app_name_var = tk.StringVar(value=t("(select)"))
         customtkinter.CTkOptionMenu(
-            arow, values=["(select)"] + _running_apps(),
+            arow, values=[t("(select)")] + _running_apps(),
             variable=self.app_name_var, width=240,
             command=lambda _v: self._load_slot()).pack(side="left")
 
@@ -989,7 +1039,7 @@ class ItemRegisterPopup:
         if not self.app_specific_var.get():
             return None
         a = self.app_name_var.get()
-        return a if a and a != "(select)" else None
+        return a if a and a != t("(select)") else None
 
     def _load_slot(self):
         app = self._cur_app()
@@ -1912,12 +1962,16 @@ class PresetPickPopup:
         for i, (label, line, icon) in enumerate(MACRO_PRESETS):
             p = icon_for_glyph(icon) if icon else None
             img = cached_ctk_image(p, (34, 34)) if p else None
-            customtkinter.CTkButton(
+            b = customtkinter.CTkButton(
                 body, text="  " + t(label), image=img, anchor="w",
                 compound="left", width=220, height=48,
                 command=lambda ln=line, la=label, ic=icon: self._pick(
-                    on_pick, ln, la, ic)).grid(
-                    row=i // cols, column=i % cols, padx=5, pady=5)
+                    on_pick, ln, la, ic))
+            font = b.cget("font")
+            while font.cget("size") > 9 and font.measure(
+                    "  " + t(label)) > 160:
+                font.configure(size=font.cget("size") - 1)
+            b.grid(row=i // cols, column=i % cols, padx=5, pady=5)
 
     def _pick(self, on_pick, line, label, icon):
         self.close()

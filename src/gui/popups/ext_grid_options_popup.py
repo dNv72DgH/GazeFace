@@ -530,7 +530,7 @@ class ClipListPopup:
                                         _plain_color(b.cget("text_color")))
             b = self._pool[i]
             r, c = divmod(i, self.COLS)
-            disp = txt.replace("\n", " ").replace("\r", " ")[:30] or "(空)"
+            disp = txt.replace("\n", " ").replace("\r", " ")[:30] or t("(empty)")
             on = txt in self._sel
             b.configure(text=disp, command=lambda x=txt: self._toggle(x),
                         fg_color=self.SEL_FILL if on

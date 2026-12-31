@@ -48,7 +48,7 @@ import pyautogui
 from src import paths
 from src.config_manager import ConfigManager
 from src.detectors import FaceMesh
-from src.i18n import t
+from src.i18n import t, ui_font
 
 logger = logging.getLogger("GazeCalibrator")
 
@@ -403,10 +403,10 @@ class GazeCalibrator:
 
         self.canvas.create_text(
             self._screen_w // 2, 60, text=title,
-            fill="white", font=(UI_FONT, 28, "bold"))
+            fill="white", font=(ui_font(UI_FONT), 28, "bold"))
         self.canvas.create_text(
             self._screen_w // 2, self._screen_h - 40, text=cancel_hint,
-            fill="#aaaaaa", font=(UI_FONT, 12))
+            fill="#aaaaaa", font=(ui_font(UI_FONT), 12))
 
         # Intro shown in the centre ONE SENTENCE AT A TIME, INTRO_MS apart
         # (replaces the old top-of-screen block of text). The last sentence
@@ -415,7 +415,7 @@ class GazeCalibrator:
         self.prompt_label = self.canvas.create_text(
             self._screen_w // 2, self._screen_h // 2,
             text=t(INTRO_LINES[0]),
-            fill="white", font=(UI_FONT, 22))
+            fill="white", font=(ui_font(UI_FONT), 22))
         self.starting_label = None
 
         self._after_ids.append(self.top.after(INTRO_MS, self._intro_tick))

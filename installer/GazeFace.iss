@@ -53,6 +53,15 @@ OutputBaseFilename=GazeFace-Setup-{#AppVersion}
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
+; Same codes as in src\i18n.py: the choice becomes the app's language.
+Name: "zh_cn"; MessagesFile: "compiler:Default.isl,languages\ChineseSimplified.isl"
+Name: "zh_tw"; MessagesFile: "compiler:Default.isl,languages\ChineseTraditional.isl"
+Name: "ko"; MessagesFile: "compiler:Languages\Korean.isl"
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "pt_br"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [CustomMessages]
 en.AfterInstall=When the installation is finished:
@@ -88,6 +97,8 @@ ja.FullFailed=完全版のセットアップ スクリプトが失敗しまし�
 
 ; FullDesc / StandardDesc / LogonDesc / AfterSigninDesc / DoneFull / DoneStandard
 #include "custom\texts.iss"
+; All of the above in the other languages
+#include "languages\texts.iss"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked

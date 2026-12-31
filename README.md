@@ -414,7 +414,7 @@ With **Advanced → Calibration → Number of points → 8 points**, the run tak
 - **Startup and window** — **Page at startup** (Home / last page used), **Allow multiple instances** (normally not needed; instances fight over the camera and become unstable).
 - **Calibration** — **Confirm before running**, **Play a sound** (a soft chime each time a new dot appears), **Number of points** (16 points / 8 points, about 20 s).
 - **Auto recovery** — when an error occurs, GazeFace tries to restart itself so you are not left unable to operate the PC. If the settings are broken, it restores an earlier backup (made automatically every day) and restarts. While face control is on, if the camera signal is lost for the **Threshold (seconds)**, it reopens the camera and rebuilds face detection.
-- **Language** — English / Japanese (after a restart).
+- **Language** — English, 日本語, 简体中文, 繁體中文, 한국어, Español, Português (Brasil), Français, Deutsch, Русский (after a restart).
 - **Updates → Notify me of updates**
 - **About GazeFace** — version, edition (Full Edition / Standard Edition) and other details.
 

@@ -32,7 +32,8 @@ def open_mouse_settings():
 def build_clicklock_note(parent, note=DRAG_NOTE, padx=20, pady=(12, 8)):
     row = customtkinter.CTkFrame(parent, fg_color="transparent")
     row.pack(padx=padx, pady=pady, anchor="w")
-    customtkinter.CTkLabel(row, text=t(note)).pack(side="left")
+    customtkinter.CTkLabel(row, text=t(note), justify="left",
+                           wraplength=560).pack(side="left")
     customtkinter.CTkButton(row, text=t("Open settings"), width=110,
                             command=open_mouse_settings).pack(
                                 side="left", padx=(12, 0))
