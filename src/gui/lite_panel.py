@@ -447,7 +447,11 @@ class Panel:
         self.fold_b = self._button("fold", "▲", self.fold)
         self.fold_b.put(self.w - s(PAD + FOLD_W), y, s(FOLD_W), h)
         self.move_b = self._button("move", t("Move"), self.next_spot)
-        c.itemconfig(self.move_b.text, font=self.font(17))
+        for size in range(17, 9, -1):       # "Verschieben" is a long word
+            c.itemconfig(self.move_b.text, font=self.font(size))
+            x0, _, x1, _ = c.bbox(self.move_b.text)
+            if x1 - x0 <= s(MOVE_W - 8):
+                break
         self.move_b.put(self.w - s(PAD + FOLD_W + 8 + MOVE_W), y,
                         s(MOVE_W), h)
         self.rows = {}

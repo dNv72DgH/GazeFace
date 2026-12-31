@@ -16,7 +16,7 @@ a string that is missing here is shown in English."""
 
 T = {
     "Advanced": "Avanzado",
-    "Face control": "Control facial",
+    "Face control": "Control",
     "Mouse cursor moves with your head movement. Use this settings to adjust how fast your mouse moves in each direction.":
         "El puntero se mueve con la cabeza. Ajusta aquí la velocidad en cada dirección.",
     "Move up": "Arriba",
@@ -245,7 +245,7 @@ T = {
     "Quit GazeFace?": "¿Salir de GazeFace?",
     "Settings": "Ajustes",
     "Items (click a cell to edit)":
-        "Elementos (haz clic en una celda para editarla)",
+        "Elementos (clic para editar)",
     "Register item": "Registrar elemento",
     "Cell": "Celda",
     "Type": "Tipo",
@@ -294,7 +294,7 @@ T = {
     "Clear history on app start": "Borrar historial al iniciar la aplicación",
     "Max entries (0 = unlimited)": "Máximo de entradas (0 = sin límite)",
     "Clear now": "Borrar ahora",
-    "Dwell confirm (ms)": "Confirmar al fijar la mirada (ms)",
+    "Dwell confirm (ms)": "Elegir con la mirada (ms)",
     "Open in a separate window": "Abrir en una ventana aparte",
     "Startup and window": "Inicio y ventana",
     "Overlay": "Superposición",
@@ -466,8 +466,8 @@ T = {
     "Not changed: permission was not given.":
         "Sin cambios: no se concedió el permiso.",
     "Could not change the setting: %s": "No se pudo cambiar el ajuste: %s",
-    "Face control on": "Control facial activado",
-    "Face control off": "Control facial desactivado",
+    "Face control on": "Control activado",
+    "Face control off": "Control desactivado",
     "Face not detected": "No se detecta la cara",
     "Move": "Mover",
     "Manage profiles": "Gestionar perfiles",

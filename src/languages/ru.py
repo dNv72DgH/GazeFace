@@ -290,7 +290,7 @@ T = {
     "Clear history on app start": "Очищать историю при запуске",
     "Max entries (0 = unlimited)": "Максимум записей (0 = без ограничений)",
     "Clear now": "Очистить сейчас",
-    "Dwell confirm (ms)": "Подтверждение взглядом (мс)",
+    "Dwell confirm (ms)": "Выбор взглядом (мс)",
     "Open in a separate window": "Открывать в отдельном окне",
     "Startup and window": "Запуск и окно",
     "Overlay": "Оверлей",

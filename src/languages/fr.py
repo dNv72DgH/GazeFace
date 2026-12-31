@@ -295,7 +295,7 @@ T = {
     "Clear history on app start": "Effacer l'historique au démarrage de l'app",
     "Max entries (0 = unlimited)": "Nombre maximal (0 = illimité)",
     "Clear now": "Effacer maintenant",
-    "Dwell confirm (ms)": "Valider par fixation (ms)",
+    "Dwell confirm (ms)": "Fixation du regard (ms)",
     "Open in a separate window": "Ouvrir dans une fenêtre séparée",
     "Startup and window": "Démarrage et fenêtre",
     "Overlay": "Superposition",
